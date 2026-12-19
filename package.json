@@ -1,0 +1,15 @@
+{
+  "name": "trivial-pursuit-3d",
+  "version": "1.0.0",
+  "description": "Trivial Pursuit 3D multijoueur en ligne avec cartes de questions françaises",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "three": "^0.172.0"
+  }
+}

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trivial Pursuit 3D — Multijoueur en ligne</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Canvas Container -->
+  <div id="scene-container" aria-label="Plateau Trivial Pursuit 3D"></div>
+
+  <!-- ===================================================================
+       LOBBY OVERLAY (Landing & Waiting Room)
+       =================================================================== -->
+  <div id="lobby-overlay" class="lobby-overlay">
+    <div class="lobby-card">
+      <div class="lobby-brand">
+        <div class="brand-camembert" id="lobby-brand-icon" aria-hidden="true"></div>
+        <div>
+          <h1>Trivial Pursuit 3D</h1>
+          <p>Plateau 3D · 180 cartes françaises · Multijoueur en ligne &amp; local</p>
+        </div>
+      </div>
+
+      <!-- Step 1: Create / Join / Local -->
+      <div id="lobby-entry">
+        <div class="mode-tabs" role="tablist">
+          <button type="button" class="mode-tab active" data-tab="online">Multijoueur en ligne</button>
+          <button type="button" class="mode-tab" data-tab="local">Partie locale</button>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Votre pseudo</span>
+            <input type="text" id="input-player-name" maxlength="20" placeholder="Ex : Marie" value="Joueur 1" />
+          </label>
+          <label class="field field-color">
+            <span>Couleur</span>
+            <input type="color" id="input-player-color" value="#38bdf8" />
+          </label>
+        </div>
+
+        <div id="tab-online-panel">
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-online">
+            Créer un salon en ligne
+          </button>
+
+          <div class="divider"><span>ou rejoindre un salon existant</span></div>
+
+          <div class="join-row">
+            <input type="text" id="input-room-code" maxlength="6" placeholder="CODE (EX: AB12CD)" />
+            <button type="button" class="btn btn-accent" id="btn-join-online">Rejoindre</button>
+          </div>
+        </div>
+
+        <div id="tab-local-panel" class="hidden">
+          <p class="muted-note">
+            Jouez à plusieurs sur le même écran (pass-and-play) et ajoutez éventuellement des Bots IA.
+          </p>
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-local">
+            Démarrer une partie locale
+          </button>
+        </div>
+
+        <div id="lobby-error" class="error-banner hidden" role="alert"></div>
+      </div>
+
+      <!-- Step 2: Waiting Room -->
+      <div id="lobby-room" class="hidden">
+        <div class="room-code-bar">
+          <div>
+            <div class="tiny-label" id="room-mode-label">SALON EN LIGNE</div>
+            <div class="room-code-value" id="lobby-room-code">------</div>
+          </div>
+          <div class="room-code-actions">
+            <button type="button" class="btn btn-sm" id="btn-copy-link">Copier le lien</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-leave-lobby">Quitter</button>
+          </div>
+        </div>
+
+        <div class="lobby-section-header">
+          <span>Joueurs (<span id="lobby-player-count">1</span>/6)</span>
+          <div class="lobby-add-actions" id="lobby-add-actions">
+            <button type="button" class="btn btn-sm" id="btn-add-bot">+ Bot IA</button>
+          </div>
+        </div>
+        <div id="lobby-players-list" class="lobby-players-list"></div>
+
+        <div class="lobby-settings" id="lobby-settings">
+          <div class="setting-row">
+            <span>Mode des cartes</span>
+            <select id="select-answer-mode">
+              <option value="qcm">QCM (4 choix)</option>
+              <option value="oral">Oral classique (révélation)</option>
+            </select>
+          </div>
+          <div class="setting-row" id="timer-setting-row">
+            <span>Chrono question</span>
+            <select id="select-timer">
+              <option value="15">15 secondes</option>
+              <option value="25" selected>25 secondes</option>
+              <option value="40">40 secondes</option>
+              <option value="0">Sans chrono</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <span>Plateau &amp; thèmes</span>
+            <button type="button" class="btn btn-sm" id="btn-lobby-colors">Couleurs &amp; Catégories</button>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-success btn-lg btn-block" id="btn-start-game">
+          Lancer la partie 3D
+        </button>
+        <div id="lobby-wait-note" class="muted-note center hidden">
+          En attente de l'hôte pour lancer la partie…
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       IN-GAME HUD
+       =================================================================== -->
+  <div id="game-hud" class="game-hud hidden">
+    <!-- Top Bar -->
+    <header class="hud-topbar">
+      <div class="hud-left">
+        <button type="button" class="room-pill" id="btn-hud-copy-code" title="Copier le lien d'invitation">
+          <span class="dot-live"></span>
+          <span id="hud-room-code">------</span>
+        </button>
+        <div class="turn-banner" id="hud-turn-banner">
+          <span class="turn-dot" id="hud-turn-dot"></span>
+          <span id="hud-turn-text">En attente…</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <div class="cam-group" role="group" aria-label="Angles de caméra">
+          <button type="button" class="btn btn-sm" data-cam="iso">3D</button>
+          <button type="button" class="btn btn-sm" data-cam="top">Dessus</button>
+          <button type="button" class="btn btn-sm" data-cam="focus">Pion</button>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-open-colors">Couleurs</button>
+        <button type="button" class="btn btn-sm hidden" id="btn-hud-restart">Rejouer</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-sidebar">Joueurs</button>
+        <button type="button" class="btn btn-sm btn-danger" id="btn-hud-leave">Quitter</button>
+      </div>
+    </header>
+
+    <!-- Bottom Floating Action Bar (Die Roll / Status Prompt) -->
+    <div class="hud-bottom">
+      <div id="hud-notice" class="hud-notice hidden"></div>
+
+      <div class="hud-action-pill" id="hud-action-pill">
+        <div class="mini-die" id="mini-die" aria-label="Dernier résultat du dé">1</div>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-roll-dice">
+          Lancer le dé <kbd>Espace</kbd>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost hidden" id="btn-skip-turn" title="Passer le tour">
+          Passer
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Collapsible Sidebar: Players & Chat/Log -->
+    <aside class="hud-sidebar" id="hud-sidebar">
+      <div class="sidebar-tabs">
+        <button type="button" class="sidebar-tab active" data-side="players">Joueurs</button>
+        <button type="button" class="sidebar-tab" data-side="chat">Chat &amp; Journal</button>
+      </div>
+
+      <div class="sidebar-panel" id="side-players-panel">
+        <div id="hud-players-list" class="hud-players-list"></div>
+        <div class="hud-legend" id="hud-legend"></div>
+      </div>
+
+      <div class="sidebar-panel hidden" id="side-chat-panel">
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form">
+          <input type="text" id="chat-input" maxlength="200" placeholder="Écrire un message…" autocomplete="off" />
+          <button type="submit" class="btn btn-sm btn-primary">Envoyer</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================
+       CENTER CATEGORY PICKER MODAL
+       =================================================================== -->
+  <div id="category-modal" class="modal-backdrop">
+    <div class="modal modal-compact">
+      <div class="modal-header">
+        <h2 id="cat-modal-title">Centre du plateau — Choisissez une catégorie</h2>
+      </div>
+      <p class="muted-note" id="cat-modal-sub">Sélectionnez la couleur de votre prochaine question.</p>
+      <div id="cat-picker-grid" class="cat-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       3D FLIPPING QUESTION CARD MODAL
+       =================================================================== -->
+  <div id="card-modal" class="modal-backdrop">
+    <div class="card-stage">
+      <div class="trivia-card" id="trivia-card">
+        <!-- Front face (hidden during initial flip-in) -->
+        <div class="card-face card-back">
+          <div class="card-back-pattern">
+            <div class="card-back-logo" id="card-back-logo"></div>
+            <div class="card-back-title">TRIVIAL PURSUIT</div>
+          </div>
+        </div>
+        <!-- Question Face -->
+        <div class="card-face card-front">
+          <div class="card-front-header" id="card-header">
+            <div class="card-badges">
+              <span class="card-cat-name" id="card-cat-name">Catégorie</span>
+              <span class="card-special-badge hidden" id="card-special-badge"></span>
+            </div>
+            <div class="card-player-chip" id="card-player-chip">Joueur</div>
+          </div>
+
+          <div class="card-timer-bar-wrap hidden" id="card-timer-wrap">
+            <div class="card-timer-bar" id="card-timer-bar"></div>
+          </div>
+
+          <div class="card-body">
+            <div class="card-question" id="card-question">Question ?</div>
+
+            <!-- QCM choices -->
+            <div class="card-choices" id="card-choices"></div>
+
+            <!-- Oral controls -->
+            <div class="card-oral hidden" id="card-oral">
+              <div class="oral-answer-box hidden" id="oral-answer-box">
+                <div class="tiny-label">RÉPONSE</div>
+                <div class="oral-answer-text" id="oral-answer-text"></div>
+              </div>
+              <button type="button" class="btn btn-primary btn-block" id="btn-oral-reveal">
+                Révéler la réponse
+              </button>
+              <div class="oral-validate-row hidden" id="oral-validate-row">
+                <button type="button" class="btn btn-success" id="btn-oral-right">Bonne réponse (Rejouer)</button>
+                <button type="button" class="btn btn-danger" id="btn-oral-wrong">Mauvaise réponse</button>
+              </div>
+            </div>
+
+            <!-- Feedback / Fun fact -->
+            <div class="card-feedback hidden" id="card-feedback">
+              <div class="feedback-headline" id="feedback-headline"></div>
+              <div class="feedback-info" id="feedback-info"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       COLORS & CATEGORIES MODAL
+       =================================================================== -->
+  <div id="colors-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Couleurs &amp; Catégories</h2>
+        <button type="button" class="icon-btn" id="btn-close-colors" aria-label="Fermer">✕</button>
+      </div>
+      <div class="muted-note" style="margin-bottom: 10px;">Thèmes rapides :</div>
+      <div class="preset-row" id="preset-buttons"></div>
+      <div class="muted-note" style="margin-bottom: 10px;">Personnalisez en direct (synchronisé avec tout le salon) :</div>
+      <div id="cat-editor-list" class="cat-editor-list"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btn-done-colors">Terminé</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       VICTORY MODAL
+       =================================================================== -->
+  <div id="victory-modal" class="modal-backdrop">
+    <div class="modal victory-modal">
+      <div class="victory-trophy">🏆</div>
+      <h2 id="victory-title">Victoire !</h2>
+      <p id="victory-sub" class="muted-note"></p>
+      <div id="victory-camembert" class="victory-camembert"></div>
+      <div class="victory-actions">
+        <button type="button" class="btn" id="btn-victory-lobby">Retour au salon</button>
+        <button type="button" class="btn btn-primary" id="btn-victory-restart">Nouvelle partie</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

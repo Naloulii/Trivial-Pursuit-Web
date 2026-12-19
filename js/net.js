@@ -183,19 +183,24 @@ export function createNetClient() {
     }
   }
 
-  try {
-    if (typeof globalThis.io === "function" && sessionStorage.getItem("tp3d_session")) {
-      ensureSocket();
-    } else {
-      queueMicrotask(() => trigger("connect"));
+  async function checkSession(code, token) {
+    if (!code || !token) return { valid: false };
+    try {
+      const url = `${serverUrl}/api/session?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`;
+      const res = await fetch(url, { mode: "cors" });
+      if (!res.ok) return { unknown: true };
+      return await res.json();
+    } catch {
+      return { unknown: true };
     }
-  } catch {
-    queueMicrotask(() => trigger("connect"));
   }
+
+  queueMicrotask(() => trigger("connect"));
 
   return {
     on,
     emit,
+    checkSession,
     getMode: () => mode,
     getServerUrl: () => serverUrl
   };

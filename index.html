@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=16" />
+  <link rel="stylesheet" href="./styles.css?v=17" />
   <script>
     try {
       if (localStorage.getItem("tp3d_dark_mode") === "1") {
@@ -60,6 +60,18 @@
 
       <!-- Step 1: Entry -->
       <div id="lobby-entry">
+        <div id="rejoin-banner" class="rejoin-banner hidden" role="region" aria-label="Revenir dans la partie">
+          <div class="rejoin-banner-head">
+            <span class="rejoin-dot"></span>
+            <strong id="rejoin-title">Partie en cours détectée</strong>
+          </div>
+          <p id="rejoin-desc" class="rejoin-desc"></p>
+          <div class="rejoin-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-rejoin-accept">Revenir dans la partie</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-rejoin-dismiss">Non, ignorer</button>
+          </div>
+        </div>
+
         <div class="mode-tabs" role="tablist">
           <button type="button" class="mode-tab active" data-tab="online">En ligne</button>
           <button type="button" class="mode-tab" data-tab="local">Même écran</button>
@@ -227,10 +239,6 @@
   <div id="game-hud" class="game-hud hidden">
     <header class="hud-topbar">
       <div class="hud-left">
-        <button type="button" class="room-pill glass-pill" id="btn-hud-copy-code" title="Copier le lien d'invitation">
-          <span class="dot-live"></span>
-          <span id="hud-room-code">------</span>
-        </button>
         <div class="turn-banner glass-pill" id="hud-turn-banner">
           <span class="turn-dot" id="hud-turn-dot"></span>
           <span id="hud-turn-text">En attente…</span>
@@ -514,6 +522,6 @@
   <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
-  <script type="module" src="./js/main.js?v=15"></script>
+  <script type="module" src="./js/main.js?v=16"></script>
 </body>
 </html>

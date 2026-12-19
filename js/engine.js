@@ -1004,6 +1004,9 @@ export function createGameEngine({
         const existing = room.players.find((p) => p.token === payload.token && !p.isBot);
         if (existing) {
           existing.peerId = peerId;
+          if (existing.id === room.hostId) {
+            room.hostPeerId = peerId;
+          }
           addLog(`${existing.name} s'est reconnecté.`, "system");
           reply({ ok: true, code: room.code, playerId: existing.id, token: existing.token, state: getState() });
           broadcastState();
@@ -1291,6 +1294,19 @@ export function createGameEngine({
     broadcastState();
   }
 
+  function canRejoin(token) {
+    if (!token) return { valid: false };
+    const existing = room.players.find((p) => p.token === token && !p.isBot);
+    if (!existing) return { valid: false };
+    return {
+      valid: true,
+      code: room.code,
+      phase: room.phase,
+      playerName: existing.name,
+      playerCount: room.players.length
+    };
+  }
+
   addLog(room.mode === "local" ? "Partie locale créée." : `Salon ${room.code} créé par ${room.players[0].name}.`, "system");
 
   return {
@@ -1298,6 +1314,7 @@ export function createGameEngine({
     hostPlayerId,
     hostToken,
     getState,
+    canRejoin,
     handleAction,
     handlePeerDisconnect,
     destroy: clearTimers

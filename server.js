@@ -16,6 +16,17 @@ export const io = new Server(server, {
   cors: { origin: "*", methods: ["GET", "POST"] }
 });
 
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
 app.use(express.static(__dirname));
 
 const rooms = new Map(); // code -> { engine, sockets: Set<string>, cleanupTimer }
@@ -70,11 +81,22 @@ function scheduleCleanupIfEmpty(roomCode) {
       check.engine.destroy();
       rooms.delete(roomCode);
     }
-  }, 5 * 60 * 1000);
+  }, 10 * 60 * 1000);
 }
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, rooms: rooms.size });
+});
+
+app.get("/api/session", (req, res) => {
+  const code = normalizeCode(req.query.code);
+  const token = typeof req.query.token === "string" ? req.query.token.trim() : "";
+  const entry = rooms.get(code);
+  if (!entry || !token) {
+    res.json({ valid: false });
+    return;
+  }
+  res.json(entry.engine.canRejoin(token));
 });
 
 io.on("connection", (socket) => {

@@ -89,9 +89,12 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
-function saveSession(code, playerId, token, isGuest = false) {
+function saveSession(code, playerId, token, isGuest = false, playerName = "") {
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, token, isGuest }));
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ code, playerId, token, isGuest, playerName, savedAt: Date.now() })
+    );
   } catch {
     // Ignore storage issues
   }
@@ -99,7 +102,7 @@ function saveSession(code, playerId, token, isGuest = false) {
 
 function loadSession() {
   try {
-    const raw = sessionStorage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -108,9 +111,59 @@ function loadSession() {
 
 function clearSession() {
   try {
+    localStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Ignore
+  }
+}
+
+function hideRejoinBanner() {
+  const banner = document.getElementById("rejoin-banner");
+  if (banner) banner.classList.add("hidden");
+}
+
+function showRejoinBanner(info, saved) {
+  const banner = document.getElementById("rejoin-banner");
+  const titleEl = document.getElementById("rejoin-title");
+  const descEl = document.getElementById("rejoin-desc");
+  if (!banner || !titleEl || !descEl) return;
+
+  const code = info.code || saved.code;
+  const name = info.playerName || saved.playerName || "Joueur";
+  const count = info.playerCount;
+  const isLobby = info.phase === "LOBBY";
+
+  titleEl.textContent = isLobby ? "Salon en attente détecté" : "Partie en cours détectée";
+  if (info.unknown) {
+    descEl.textContent = `Vous étiez dans la partie (${code}) en tant que ${name}. Voulez-vous y revenir ?`;
+  } else if (isLobby) {
+    descEl.textContent = `Vous étiez en attente dans le salon (${code}) en tant que ${name}${count ? ` (${count} joueurs)` : ""}. Voulez-vous y revenir ?`;
+  } else {
+    descEl.textContent = `Vous étiez dans la partie (${code}) en tant que ${name}${count ? ` (${count} joueurs)` : ""}. Voulez-vous y revenir ?`;
+  }
+  banner.classList.remove("hidden");
+}
+
+async function checkPendingRejoin() {
+  const saved = loadSession();
+  if (!saved || !saved.code || !saved.token || roomState) return;
+  if (saved.savedAt && Date.now() - saved.savedAt > 2 * 60 * 60 * 1000) {
+    clearSession();
+    return;
+  }
+
+  const res = await socket.checkSession(saved.code, saved.token);
+  if (roomState) return;
+
+  if (res && res.valid === true) {
+    showRejoinBanner(res, saved);
+  } else if (res && res.valid === false) {
+    clearSession();
+    hideRejoinBanner();
+  } else if (!saved.savedAt || Date.now() - saved.savedAt < 20 * 60 * 1000) {
+    // Graceful fallback while Render server wakes up
+    showRejoinBanner({ code: saved.code, playerName: saved.playerName || "Joueur", unknown: true }, saved);
   }
 }
 
@@ -469,8 +522,9 @@ function createRoom(mode) {
     }
     myPlayerId = res.playerId;
     myToken = res.token;
-    saveSession(res.code, res.playerId, res.token, false);
+    hideRejoinBanner();
     if (mode === "online") {
+      saveSession(res.code, res.playerId, res.token, false, playerName);
       history.replaceState(null, "", `?room=${res.code}`);
     }
     roomState = res.state;
@@ -502,7 +556,11 @@ function joinRoom(code, token = null) {
     }
     myPlayerId = res.playerId;
     myToken = res.token;
-    saveSession(res.code, res.playerId, res.token, true);
+    hideRejoinBanner();
+    const joinedPlayer = res.state?.players?.find((p) => p.id === res.playerId);
+    const joinedName = joinedPlayer?.name || playerName;
+    const isGuestPlayer = res.state?.hostId !== res.playerId;
+    saveSession(res.code, res.playerId, res.token, isGuestPlayer, joinedName);
     history.replaceState(null, "", `?room=${res.code}`);
     roomState = res.state;
     renderAll();
@@ -535,11 +593,50 @@ function copyInviteLink() {
 }
 
 document.getElementById("btn-copy-link").addEventListener("click", copyInviteLink);
-document.getElementById("btn-hud-copy-code").addEventListener("click", copyInviteLink);
+
+document.getElementById("btn-rejoin-accept").addEventListener("click", () => {
+  const saved = loadSession();
+  if (!saved || !saved.code || !saved.token) {
+    hideRejoinBanner();
+    return;
+  }
+  const btn = document.getElementById("btn-rejoin-accept");
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Reconnexion…";
+
+  socket.emit("join_room", { code: saved.code, token: saved.token }, (res) => {
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+    if (res && res.ok) {
+      myPlayerId = res.playerId;
+      myToken = res.token;
+      roomState = res.state;
+      const joinedPlayer = res.state?.players?.find((p) => p.id === res.playerId);
+      const joinedName = joinedPlayer?.name || saved.playerName || "Joueur";
+      const isGuestPlayer = res.state?.hostId !== res.playerId;
+      saveSession(res.code, res.playerId, res.token, isGuestPlayer, joinedName);
+      history.replaceState(null, "", `?room=${res.code}`);
+      hideRejoinBanner();
+      renderAll();
+      showToast("De retour dans la partie !");
+    } else {
+      clearSession();
+      hideRejoinBanner();
+      showToast("La partie n'est plus disponible.");
+    }
+  });
+});
+
+document.getElementById("btn-rejoin-dismiss").addEventListener("click", () => {
+  clearSession();
+  hideRejoinBanner();
+});
 
 function leaveRoom() {
   socket.emit("leave_room");
   clearSession();
+  hideRejoinBanner();
   roomState = null;
   myPlayerId = null;
   myToken = null;
@@ -928,7 +1025,6 @@ function renderHUD() {
   const mine = canControlTurn();
   const host = isHost();
 
-  document.getElementById("hud-room-code").textContent = roomState.code;
   document.getElementById("btn-hud-restart").classList.toggle("hidden", !host);
 
   const turnDot = document.getElementById("hud-turn-dot");
@@ -1655,18 +1751,12 @@ socket.on("host_disconnected", ({ message }) => {
 });
 
 socket.on("connect", () => {
-  // Attempt seamless guest reconnection if user refreshes mid-game
-  const saved = loadSession();
-  if (saved && saved.code && saved.token && !roomState && saved.isGuest) {
-    socket.emit("join_room", { code: saved.code, token: saved.token }, (res) => {
+  // Only silently re-bind socket if already inside an active online game
+  if (roomState && myToken && socket.getMode() === "online") {
+    socket.emit("join_room", { code: roomState.code, token: myToken }, (res) => {
       if (res && res.ok) {
-        myPlayerId = res.playerId;
-        myToken = res.token;
         roomState = res.state;
         renderAll();
-        showToast(`Reconnecté au salon ${res.code}`);
-      } else {
-        clearSession();
       }
     });
   }
@@ -1678,3 +1768,4 @@ if (window.innerWidth <= 900) {
 }
 
 renderAll();
+checkPendingRejoin();

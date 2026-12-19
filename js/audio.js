@@ -369,18 +369,40 @@ export function createAudioEngine() {
     duelLandAudio.preload = "auto";
   }
 
-  function playDuelLand() {
-    if (!prefs.sfx) return;
-    if (!duelLandAudio) {
-      playDuelStart();
+  function playDuelLand(onEnded) {
+    let finished = false;
+    let fallbackTimer = null;
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(fallbackTimer);
+      if (duelLandAudio) duelLandAudio.removeEventListener("ended", finish);
+      if (typeof onEnded === "function") onEnded();
+    }
+
+    if (!prefs.sfx || !duelLandAudio) {
+      if (prefs.sfx) playDuelStart();
+      fallbackTimer = setTimeout(finish, 1800);
       return;
     }
+
     try {
       duelLandAudio.volume = Math.max(0, Math.min(1, prefs.sfxVol));
       duelLandAudio.currentTime = 0;
-      duelLandAudio.play().catch(() => playDuelStart());
+      duelLandAudio.addEventListener("ended", finish, { once: true });
+      const durMs = Number.isFinite(duelLandAudio.duration) && duelLandAudio.duration > 0
+        ? Math.ceil(duelLandAudio.duration * 1000) + 400
+        : 6000;
+      fallbackTimer = setTimeout(finish, durMs);
+      duelLandAudio.play().catch(() => {
+        playDuelStart();
+        clearTimeout(fallbackTimer);
+        fallbackTimer = setTimeout(finish, 1600);
+      });
     } catch {
       playDuelStart();
+      fallbackTimer = setTimeout(finish, 1600);
     }
   }
 

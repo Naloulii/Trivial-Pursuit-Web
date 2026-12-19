@@ -830,6 +830,8 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
 
   let cameraGoal = null;
   let followPawnId = null;
+  let orbitPawnId = null;
+  let orbitAngle = 0;
 
   // Bright, balanced global illumination
   const ambientLight = new THREE.AmbientLight("#ffffff", 0.58);
@@ -1543,7 +1545,28 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     autoCameraEnabled = Boolean(enabled);
     if (!autoCameraEnabled) {
       followPawnId = null;
+      orbitPawnId = null;
       cameraGoal = null;
+    }
+  }
+
+  function startPawnOrbit(playerId) {
+    if (!playerId) return;
+    orbitPawnId = playerId;
+    followPawnId = null;
+    cameraGoal = null;
+    const entry = pawnEntries.get(playerId);
+    if (entry) {
+      const p = entry.group.position;
+      orbitAngle = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+    }
+  }
+
+  function stopPawnOrbit() {
+    if (!orbitPawnId) return;
+    orbitPawnId = null;
+    if (autoCameraEnabled && latestState?.phase !== "LOBBY") {
+      cameraGoal = { pos: new THREE.Vector3(0, 21.5, 22.5), target: new THREE.Vector3(0, 0.3, 0) };
     }
   }
 
@@ -1634,6 +1657,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
 
   function setCameraPreset(preset) {
     followPawnId = null;
+    orbitPawnId = null;
     if (preset === "top") {
       cameraGoal = { pos: new THREE.Vector3(0, 32, 0.01), target: new THREE.Vector3(0, 0.4, 0) };
     } else if (preset === "focus" && latestState) {
@@ -1717,8 +1741,25 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
       controls.target.set(0, 0.3, 0);
     }
 
+    // Cinematic orbit around a pawn (e.g. Duel landing intro)
+    if (orbitPawnId) {
+      const oEntry = pawnEntries.get(orbitPawnId);
+      if (oEntry) {
+        const pPos = oEntry.group.position;
+        orbitAngle += dt * 1.45;
+        const radius = 8.2;
+        controls.target.lerp(new THREE.Vector3(pPos.x, 0.75, pPos.z), 0.14);
+        camera.position.lerp(
+          new THREE.Vector3(pPos.x + Math.sin(orbitAngle) * radius, 6.8, pPos.z + Math.cos(orbitAngle) * radius),
+          0.12
+        );
+      } else {
+        orbitPawnId = null;
+      }
+    }
+
     // Cinematic pawn follow during hops
-    if (autoCameraEnabled && followPawnId) {
+    if (autoCameraEnabled && followPawnId && !orbitPawnId) {
       const fEntry = pawnEntries.get(followPawnId);
       if (fEntry && fEntry.anim) {
         const pPos = fEntry.group.position;
@@ -1807,7 +1848,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
             entry.group.position.copy(entry.targetPos);
             if (autoCameraEnabled) {
               setTimeout(() => {
-                if (followPawnId === null && latestState?.phase !== "LOBBY") {
+                if (followPawnId === null && orbitPawnId === null && latestState?.phase !== "LOBBY") {
                   cameraGoal = { pos: new THREE.Vector3(0, 21.5, 22.5), target: new THREE.Vector3(0, 0.3, 0) };
                 }
               }, 350);
@@ -1881,6 +1922,8 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     setTableTheme,
     setDarkMode,
     setAutoCamera,
+    startPawnOrbit,
+    stopPawnOrbit,
     setCameraPreset,
     celebrateWinner,
     dispose() {

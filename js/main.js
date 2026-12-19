@@ -1312,12 +1312,16 @@ function renderOrderRollPanel() {
   });
 }
 
+let duelIntroPending = false;
+
 function renderDuelSetupModal() {
   const modal = document.getElementById("duel-setup-modal");
-  if (!roomState || roomState.phase !== "DUEL_SETUP" || !roomState.duel) {
+  if (!roomState || roomState.phase !== "DUEL_SETUP" || !roomState.duel || duelIntroPending) {
     modal.classList.remove("open");
-    selectedDuelOpponentId = null;
-    selectedDuelCategoryIndex = null;
+    if (!roomState || roomState.phase !== "DUEL_SETUP") {
+      selectedDuelOpponentId = null;
+      selectedDuelCategoryIndex = null;
+    }
     return;
   }
 
@@ -1675,9 +1679,19 @@ socket.on("state_update", (newState) => {
   if (prevPhase === "LOBBY" && newState.phase === "LOBBY" && newState.players.length > prevCount) {
     audio.playJoin();
   }
-  // Custom sound when landing on a Duel space
+  // Custom sound + camera orbit around the challenger when landing on a Duel space
   if (prevPhase !== "DUEL_SETUP" && newState.phase === "DUEL_SETUP") {
-    audio.playDuelLand();
+    duelIntroPending = true;
+    const challengerId = newState.duel?.challengerId || newState.players[newState.currentPlayerIndex]?.id;
+    scene3d.startPawnOrbit(challengerId);
+    audio.playDuelLand(() => {
+      duelIntroPending = false;
+      scene3d.stopPawnOrbit();
+      renderDuelSetupModal();
+    });
+  } else if (newState.phase !== "DUEL_SETUP" && duelIntroPending) {
+    duelIntroPending = false;
+    scene3d.stopPawnOrbit();
   }
   // Roll-again playful chime
   if (prevPhase === "MOVE" && newState.phase === "ROLL" && String(newState.notice || "").includes("Rejouer")) {

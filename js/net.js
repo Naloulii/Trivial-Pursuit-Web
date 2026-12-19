@@ -1,5 +1,8 @@
-// Socket.IO (Render/Node server) + Local in-memory transport with a unified API.
+// Hybrid transport: GitHub Pages frontend -> Render Socket.IO backend (+ Local in-memory mode).
 import { createGameEngine, makeRoomCode } from "./engine.js";
+
+// Remplacez par votre URL exacte Render si Render ajoute un suffixe (ex. -xxxx).
+const RENDER_SERVER_URL = "https://trivial-pursuit.onrender.com";
 
 const SERVER_EVENTS = [
   "state_update",
@@ -9,11 +12,24 @@ const SERVER_EVENTS = [
   "duel_result"
 ];
 
+function resolveServerUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const override = params.get("server");
+  if (override) return override.replace(/\/+$/, "");
+
+  const host = window.location.hostname;
+  if (host.endsWith("github.io")) {
+    return RENDER_SERVER_URL;
+  }
+  return window.location.origin;
+}
+
 export function createNetClient() {
   const listeners = new Map();
   let mode = "none"; // "none" | "local" | "online"
   let engine = null;
   let ioSocket = null;
+  const serverUrl = resolveServerUrl();
 
   function trigger(event, data) {
     const list = listeners.get(event);
@@ -32,21 +48,23 @@ export function createNetClient() {
     listeners.get(event).push(fn);
   }
 
+  // Wake up Render free-tier backend proactively when opening GitHub Pages
+  if (window.location.hostname.endsWith("github.io")) {
+    fetch(`${serverUrl}/health`, { mode: "cors" }).catch(() => {});
+  }
+
   function ensureSocket() {
     if (ioSocket) return ioSocket;
     if (typeof globalThis.io !== "function") {
-      throw new Error("Serveur de jeu indisponible. Ouvrez le jeu depuis l'adresse Render.");
+      throw new Error("Module réseau indisponible. Vérifiez votre connexion Internet.");
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const serverOverride = params.get("server");
-    const targetUrl = serverOverride || window.location.origin;
-
-    ioSocket = globalThis.io(targetUrl, {
+    ioSocket = globalThis.io(serverUrl, {
       transports: ["websocket", "polling"],
+      timeout: 45000,
       reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000
+      reconnectionAttempts: 12,
+      reconnectionDelay: 1200
     });
 
     for (const ev of SERVER_EVENTS) {
@@ -54,6 +72,9 @@ export function createNetClient() {
     }
 
     ioSocket.on("connect", () => trigger("connect"));
+    ioSocket.on("connect_error", (err) => {
+      console.warn("[net] connect_error:", err?.message || err);
+    });
 
     return ioSocket;
   }
@@ -88,6 +109,29 @@ export function createNetClient() {
     });
   }
 
+  function emitWithTimeout(sock, event, payload, cb, ms = 45000) {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (!done) {
+        done = true;
+        mode = "none";
+        cb?.({
+          ok: false,
+          error: "Le serveur met trop de temps à répondre (il se réveille peut-être). Réessayez dans quelques secondes."
+        });
+      }
+    }, ms);
+
+    sock.emit(event, payload, (res) => {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        if (!res?.ok) mode = "none";
+        cb?.(res);
+      }
+    });
+  }
+
   function emit(event, payload = {}, cb = null) {
     if (event === "create_room") {
       if (payload.mode === "local") {
@@ -98,10 +142,7 @@ export function createNetClient() {
       try {
         const sock = ensureSocket();
         mode = "online";
-        sock.emit("create_room", payload, (res) => {
-          if (!res?.ok) mode = "none";
-          cb?.(res);
-        });
+        emitWithTimeout(sock, "create_room", payload, cb);
       } catch (err) {
         cb?.({ ok: false, error: err.message });
       }
@@ -113,10 +154,7 @@ export function createNetClient() {
       try {
         const sock = ensureSocket();
         mode = "online";
-        sock.emit("join_room", payload, (res) => {
-          if (!res?.ok) mode = "none";
-          cb?.(res);
-        });
+        emitWithTimeout(sock, "join_room", payload, cb);
       } catch (err) {
         cb?.({ ok: false, error: err.message });
       }
@@ -145,7 +183,6 @@ export function createNetClient() {
     }
   }
 
-  // Trigger connect if session exists (allows instant reconnection on Render)
   try {
     if (typeof globalThis.io === "function" && sessionStorage.getItem("tp3d_session")) {
       ensureSocket();
@@ -159,6 +196,7 @@ export function createNetClient() {
   return {
     on,
     emit,
-    getMode: () => mode
+    getMode: () => mode,
+    getServerUrl: () => serverUrl
   };
 }

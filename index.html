@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trivial Pursuit 3D — Multijoueur en ligne</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <title>Trivial Pursuit — Multijoueur en ligne</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
   <script type="importmap">
     {
       "imports": {
@@ -15,12 +18,10 @@
   </script>
 </head>
 <body>
-  <!-- Fullscreen 3D Canvas Container -->
-  <div id="scene-container" aria-label="Plateau Trivial Pursuit 3D"></div>
+  <!-- Fullscreen Interactive Canvas Container -->
+  <div id="scene-container" aria-label="Plateau Trivial Pursuit interactif"></div>
 
-  <!-- ===================================================================
-       #17: DUEL INTRO SPLASH OVERLAY
-       =================================================================== -->
+  <!-- DUEL INTRO SPLASH OVERLAY -->
   <div id="duel-splash" class="duel-splash hidden" aria-hidden="true">
     <div class="duel-splash-inner">
       <div class="duel-splash-kicker">⚔️ DUEL</div>
@@ -34,31 +35,26 @@
   </div>
 
   <!-- ===================================================================
-       LOBBY OVERLAY (Redesigned Welcome GUI & Waiting Room)
+       LOBBY OVERLAY (Liquid Glass Welcome & Waiting Room)
        =================================================================== -->
   <div id="lobby-overlay" class="lobby-overlay">
-    <div class="lobby-card">
+    <div class="lobby-card glass-surface">
       <div class="lobby-hero">
         <div class="brand-camembert" id="lobby-brand-icon" aria-hidden="true"></div>
         <div class="lobby-hero-text">
-          <h1>Trivial Pursuit <span class="title-3d">3D</span></h1>
-          <p>Édition multijoueur en ligne · Plateau interactif</p>
-          <div class="hero-pills">
-            <span class="hero-pill">1 008 questions FR</span>
-            <span class="hero-pill kid">Adulte &amp; Enfant</span>
-            <span class="hero-pill p2p">P2P gratuit</span>
-          </div>
+          <h1>Trivial Pursuit</h1>
+          <p>Multijoueur en ligne · Plateau interactif</p>
         </div>
       </div>
 
-      <!-- Step 1: Create / Join / Local -->
+      <!-- Step 1: Entry -->
       <div id="lobby-entry">
         <div class="mode-tabs" role="tablist">
-          <button type="button" class="mode-tab active" data-tab="online">🌐 En ligne (P2P)</button>
-          <button type="button" class="mode-tab" data-tab="local">🛋️ Même écran</button>
+          <button type="button" class="mode-tab active" data-tab="online">En ligne</button>
+          <button type="button" class="mode-tab" data-tab="local">Même écran</button>
         </div>
 
-        <!-- Player Profile Card -->
+        <!-- Player Profile Box -->
         <div class="profile-box">
           <div class="form-grid">
             <label class="field">
@@ -67,13 +63,13 @@
             </label>
             <label class="field field-color">
               <span>Pion</span>
-              <input type="color" id="input-player-color" value="#38bdf8" />
+              <input type="color" id="input-player-color" value="#FF7A59" />
             </label>
           </div>
 
           <div class="swatch-row" id="lobby-color-swatches" aria-label="Couleurs rapides du pion"></div>
 
-          <!-- Adulte / Enfant Switch (Adulte par défaut) -->
+          <!-- Adulte / Enfant Switch -->
           <div class="audience-row">
             <span class="audience-label">Niveau de questions</span>
             <div class="audience-switch" id="lobby-audience-switch" role="group" aria-label="Choix Adulte ou Enfant">
@@ -81,21 +77,65 @@
               <button type="button" class="aud-btn" data-aud="kid">★ Enfant</button>
             </div>
           </div>
-          <div class="tiny-hint">Les parties peuvent mélanger des joueurs <strong>Adulte</strong> et <strong>Enfant</strong> : chacun reçoit ses propres questions !</div>
         </div>
 
-        <!-- Table Ambiance Picker -->
-        <div class="ambiance-bar">
-          <span>Ambiance de table</span>
-          <div class="ambiance-btns" id="lobby-ambiance-btns">
-            <button type="button" class="amb-btn active" data-theme="space">Nuit</button>
-            <button type="button" class="amb-btn" data-theme="wood">Bois</button>
-            <button type="button" class="amb-btn" data-theme="casino">Casino</button>
+        <!-- Visual Mini-Board Ambiance Picker -->
+        <div class="ambiance-section">
+          <span class="ambiance-title">Ambiance du plateau</span>
+          <div class="ambiance-grid" id="lobby-ambiance-btns" role="group" aria-label="Choix du plateau">
+            <button type="button" class="amb-preview-card active" data-theme="sky" aria-pressed="true">
+              <svg viewBox="0 0 80 56" class="amb-svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ambSky" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#87B7E8" />
+                    <stop offset="100%" stop-color="#F3C6A5" />
+                  </linearGradient>
+                </defs>
+                <rect width="80" height="56" rx="10" fill="url(#ambSky)" />
+                <circle cx="40" cy="28" r="20" fill="#FFFFFF" fill-opacity="0.9" stroke="#F3C6A5" stroke-width="2" />
+                <circle cx="40" cy="28" r="15" fill="none" stroke="#87B7E8" stroke-width="4" stroke-dasharray="7 3" />
+                <circle cx="40" cy="28" r="6" fill="#FF7A59" />
+              </svg>
+              <span>Ciel</span>
+            </button>
+
+            <button type="button" class="amb-preview-card" data-theme="wood" aria-pressed="false">
+              <svg viewBox="0 0 80 56" class="amb-svg" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ambWood" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#F3C6A5" />
+                    <stop offset="100%" stop-color="#D89E72" />
+                  </linearGradient>
+                </defs>
+                <rect width="80" height="56" rx="10" fill="url(#ambWood)" />
+                <path d="M0 14 Q40 10 80 14 M0 28 Q40 32 80 28 M0 42 Q40 38 80 42" stroke="#B77B50" stroke-opacity="0.35" stroke-width="1.5" fill="none" />
+                <circle cx="40" cy="28" r="20" fill="#FAF0E6" stroke="#FF7A59" stroke-width="2" />
+                <circle cx="40" cy="28" r="15" fill="none" stroke="#D89E72" stroke-width="4" stroke-dasharray="7 3" />
+                <circle cx="40" cy="28" r="6" fill="#3B5534" />
+              </svg>
+              <span>Bois</span>
+            </button>
+
+            <button type="button" class="amb-preview-card" data-theme="casino" aria-pressed="false">
+              <svg viewBox="0 0 80 56" class="amb-svg" aria-hidden="true">
+                <defs>
+                  <radialGradient id="ambCasino" cx="50%" cy="45%" r="65%">
+                    <stop offset="0%" stop-color="#4D6E44" />
+                    <stop offset="100%" stop-color="#3B5534" />
+                  </radialGradient>
+                </defs>
+                <rect width="80" height="56" rx="10" fill="url(#ambCasino)" />
+                <circle cx="40" cy="28" r="20" fill="#FFFFFF" fill-opacity="0.16" stroke="#F3C6A5" stroke-width="2" />
+                <circle cx="40" cy="28" r="15" fill="none" stroke="#F3C6A5" stroke-width="4" stroke-dasharray="7 3" />
+                <circle cx="40" cy="28" r="6" fill="#FF7A59" />
+              </svg>
+              <span>Casino</span>
+            </button>
           </div>
         </div>
 
         <div id="tab-online-panel">
-          <button type="button" class="btn btn-primary btn-lg btn-block btn-glow" id="btn-create-online">
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-online">
             Créer un salon en ligne
           </button>
 
@@ -108,12 +148,9 @@
         </div>
 
         <div id="tab-local-panel" class="hidden">
-          <button type="button" class="btn btn-primary btn-lg btn-block btn-glow" id="btn-create-local">
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-local">
             Démarrer une partie locale
           </button>
-          <p class="muted-note center" style="margin: 8px 0 0;">
-            Ajoutez jusqu'à 6 joueurs (humains ou Bots IA) et choisissez Adulte/Enfant pour chacun.
-          </p>
         </div>
 
         <div id="lobby-error" class="error-banner hidden" role="alert"></div>
@@ -127,7 +164,7 @@
             <div class="room-code-value" id="lobby-room-code">------</div>
           </div>
           <div class="room-code-actions">
-            <button type="button" class="btn btn-sm" id="btn-copy-link">Copier le lien</button>
+            <button type="button" class="btn btn-sm btn-accent" id="btn-copy-link">Copier le lien</button>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-leave-lobby">Quitter</button>
           </div>
         </div>
@@ -163,8 +200,8 @@
           </div>
         </div>
 
-        <button type="button" class="btn btn-success btn-lg btn-block" id="btn-start-game">
-          Lancer la partie 3D
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-start-game">
+          Lancer la partie
         </button>
         <div id="lobby-wait-note" class="muted-note center hidden">
           En attente de l'hôte pour lancer la partie…
@@ -174,32 +211,32 @@
   </div>
 
   <!-- ===================================================================
-       IN-GAME HUD
+       IN-GAME HUD (Floating Pill Controls)
        =================================================================== -->
   <div id="game-hud" class="game-hud hidden">
     <header class="hud-topbar">
       <div class="hud-left">
-        <button type="button" class="room-pill" id="btn-hud-copy-code" title="Copier le lien d'invitation">
+        <button type="button" class="room-pill glass-pill" id="btn-hud-copy-code" title="Copier le lien d'invitation">
           <span class="dot-live"></span>
           <span id="hud-room-code">------</span>
         </button>
-        <div class="turn-banner" id="hud-turn-banner">
+        <div class="turn-banner glass-pill" id="hud-turn-banner">
           <span class="turn-dot" id="hud-turn-dot"></span>
           <span id="hud-turn-text">En attente…</span>
         </div>
       </div>
 
-      <div class="hud-actions">
-        <select id="hud-theme-select" class="hud-select" title="Ambiance de table">
-          <option value="space">Table Nuit</option>
-          <option value="wood">Table Bois</option>
-          <option value="casino">Table Casino</option>
+      <div class="hud-actions glass-pill-group">
+        <select id="hud-theme-select" class="hud-select" title="Ambiance du plateau">
+          <option value="sky">Plateau Ciel</option>
+          <option value="wood">Plateau Bois</option>
+          <option value="casino">Plateau Casino</option>
         </select>
-        <button type="button" class="btn btn-sm active-toggle" id="btn-auto-cam" title="Caméra cinématique automatique">
+        <button type="button" class="btn btn-sm active-toggle" id="btn-auto-cam" title="Caméra automatique">
           Cam auto
         </button>
         <div class="cam-group" role="group" aria-label="Angles de caméra">
-          <button type="button" class="btn btn-sm" data-cam="iso">3D</button>
+          <button type="button" class="btn btn-sm" data-cam="iso">Vue</button>
           <button type="button" class="btn btn-sm" data-cam="top">Dessus</button>
           <button type="button" class="btn btn-sm" data-cam="focus">Pion</button>
         </div>
@@ -211,7 +248,7 @@
     </header>
 
     <div class="hud-bottom">
-      <div id="order-roll-panel" class="order-roll-panel hidden">
+      <div id="order-roll-panel" class="order-roll-panel glass-surface hidden">
         <div class="order-roll-header">
           <span>🎲 Tirage au dé — Ordre de jeu</span>
           <span class="order-round-badge hidden" id="order-round-badge">Départage</span>
@@ -219,9 +256,9 @@
         <div id="order-roll-list" class="order-roll-list"></div>
       </div>
 
-      <div id="hud-notice" class="hud-notice hidden"></div>
+      <div id="hud-notice" class="hud-notice glass-pill hidden"></div>
 
-      <div class="hud-action-pill" id="hud-action-pill">
+      <div class="hud-action-pill glass-pill" id="hud-action-pill">
         <div class="mini-die" id="mini-die" aria-label="Dernier résultat du dé">1</div>
         <button type="button" class="btn btn-primary btn-lg" id="btn-roll-dice">
           Lancer le dé <kbd>Espace</kbd>
@@ -232,7 +269,7 @@
       </div>
     </div>
 
-    <aside class="hud-sidebar" id="hud-sidebar">
+    <aside class="hud-sidebar glass-surface" id="hud-sidebar">
       <div class="sidebar-tabs">
         <button type="button" class="sidebar-tab active" data-side="players">Joueurs</button>
         <button type="button" class="sidebar-tab" data-side="chat">Chat &amp; Journal</button>
@@ -255,7 +292,7 @@
 
   <!-- CENTER CATEGORY PICKER MODAL -->
   <div id="category-modal" class="modal-backdrop">
-    <div class="modal modal-compact">
+    <div class="modal modal-compact glass-surface">
       <div class="modal-header">
         <h2 id="cat-modal-title">Centre du plateau — Choisissez une catégorie</h2>
       </div>
@@ -264,7 +301,7 @@
     </div>
   </div>
 
-  <!-- #16, #18, #20: 3D FLIPPING QUESTION CARD MODAL -->
+  <!-- QUESTION CARD MODAL -->
   <div id="card-modal" class="modal-backdrop">
     <div class="card-stage">
       <div class="trivia-card" id="trivia-card">
@@ -274,7 +311,7 @@
             <div class="card-back-title">TRIVIAL PURSUIT</div>
           </div>
         </div>
-        <div class="card-face card-front" id="card-front">
+        <div class="card-face card-front glass-surface" id="card-front">
           <div class="card-foil" id="card-foil"></div>
           <div class="card-front-header" id="card-header">
             <div class="card-badges">
@@ -324,7 +361,7 @@
 
   <!-- DUEL SETUP MODAL -->
   <div id="duel-setup-modal" class="modal-backdrop">
-    <div class="modal duel-modal">
+    <div class="modal duel-modal glass-surface">
       <div class="modal-header">
         <h2 id="duel-setup-title">⚔️ Case Duel !</h2>
       </div>
@@ -340,9 +377,9 @@
     </div>
   </div>
 
-  <!-- DUEL CARD MODAL (turn-by-turn, distinct question & audience per player) -->
+  <!-- DUEL CARD MODAL -->
   <div id="duel-card-modal" class="modal-backdrop">
-    <div class="modal duel-card-modal" id="duel-card-box">
+    <div class="modal duel-card-modal glass-surface" id="duel-card-box">
       <div class="duel-vs-bar">
         <div class="duel-fighter" id="duel-fighter-c">
           <span class="duel-fighter-dot" id="duel-dot-c"></span>
@@ -402,7 +439,7 @@
 
   <!-- COLORS & CATEGORIES MODAL -->
   <div id="colors-modal" class="modal-backdrop">
-    <div class="modal">
+    <div class="modal glass-surface">
       <div class="modal-header">
         <h2>Couleurs &amp; Catégories</h2>
         <button type="button" class="icon-btn" id="btn-close-colors" aria-label="Fermer">✕</button>
@@ -419,7 +456,7 @@
 
   <!-- VICTORY MODAL -->
   <div id="victory-modal" class="modal-backdrop">
-    <div class="modal victory-modal">
+    <div class="modal victory-modal glass-surface">
       <div class="victory-trophy">🏆</div>
       <h2 id="victory-title">Victoire !</h2>
       <p id="victory-sub" class="muted-note"></p>
@@ -431,9 +468,9 @@
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=3"></script>
 </body>
 </html>

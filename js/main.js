@@ -296,7 +296,8 @@ const swatchRow = document.getElementById("lobby-color-swatches");
 const colorPickerEl = document.getElementById("input-player-color");
 function renderLobbySwatches() {
   swatchRow.innerHTML = "";
-  DEFAULT_PLAYER_COLORS.forEach((hex) => {
+  const paletteSwatches = ["#FF7A59", "#87B7E8", "#3B5534", "#F3C6A5", "#ec4899", "#eab308"];
+  paletteSwatches.forEach((hex) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = `swatch-btn ${colorPickerEl.value.toLowerCase() === hex.toLowerCase() ? "active" : ""}`;
@@ -322,16 +323,18 @@ document.querySelectorAll("#lobby-audience-switch .aud-btn").forEach((btn) => {
   });
 });
 
-// Table ambiance selectors (lobby + HUD)
+// Table ambiance preview cards (lobby + HUD)
 function applyTableTheme(themeKey) {
   scene3d.setTableTheme(themeKey);
-  document.querySelectorAll("#lobby-ambiance-btns .amb-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.theme === themeKey);
+  document.querySelectorAll("#lobby-ambiance-btns .amb-preview-card").forEach((b) => {
+    const isAct = b.dataset.theme === themeKey;
+    b.classList.toggle("active", isAct);
+    b.setAttribute("aria-pressed", String(isAct));
   });
   const sel = document.getElementById("hud-theme-select");
   if (sel) sel.value = themeKey;
 }
-document.querySelectorAll("#lobby-ambiance-btns .amb-btn").forEach((btn) => {
+document.querySelectorAll("#lobby-ambiance-btns .amb-preview-card").forEach((btn) => {
   btn.addEventListener("click", () => applyTableTheme(btn.dataset.theme));
 });
 document.getElementById("hud-theme-select").addEventListener("change", (e) => {
@@ -352,7 +355,7 @@ function createRoom(mode) {
   const btn = document.getElementById(mode === "online" ? "btn-create-online" : "btn-create-local");
   const prevLabel = btn.textContent;
   btn.disabled = true;
-  if (mode === "online") btn.textContent = "Connexion P2P…";
+  if (mode === "online") btn.textContent = "Connexion…";
 
   const playerName = document.getElementById("input-player-name").value.trim() || "Joueur 1";
   const playerColor = document.getElementById("input-player-color").value;

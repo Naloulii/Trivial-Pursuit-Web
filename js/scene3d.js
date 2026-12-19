@@ -20,35 +20,32 @@ const DIE_ROTATIONS = {
 };
 
 const TABLE_THEMES = {
-  space: {
-    bg: "#091020",
-    fog: "#091020",
-    baseColor: "#1a2540",
-    tableBase: "#0d1629",
-    haloColor: "#38bdf8",
-    hemiSky: "#dbeafe",
-    hemiGround: "#1e293b",
-    type: "space"
+  sky: {
+    bg: "#D9E8F7",
+    fog: "#E8EFF6",
+    baseColor: "#F4F7FB",
+    innerColor: "#E6EFF8",
+    haloColor: "#FF7A59",
+    hemiSky: "#FFFFFF",
+    hemiGround: "#F3C6A5"
   },
   wood: {
-    bg: "#1f1510",
-    fog: "#1f1510",
-    baseColor: "#3e271a",
-    tableBase: "#4a2c18",
-    haloColor: "#f59e0b",
-    hemiSky: "#ffedd5",
-    hemiGround: "#291810",
-    type: "wood"
+    bg: "#EAD6C2",
+    fog: "#ECDCCB",
+    baseColor: "#F6ECE2",
+    innerColor: "#EEDBC8",
+    haloColor: "#FF7A59",
+    hemiSky: "#FFF8F0",
+    hemiGround: "#D4A378"
   },
   casino: {
-    bg: "#081a14",
-    fog: "#081a14",
-    baseColor: "#2d1a14",
-    tableBase: "#0f5132",
-    haloColor: "#facc15",
-    hemiSky: "#d1fae5",
-    hemiGround: "#062c1e",
-    type: "casino"
+    bg: "#3B5534",
+    fog: "#3B5534",
+    baseColor: "#F3E5D8",
+    innerColor: "#2F4529",
+    haloColor: "#F3C6A5",
+    hemiSky: "#FFFFFF",
+    hemiGround: "#3B5534"
   }
 };
 
@@ -82,60 +79,49 @@ function createTableTextures(themeKey) {
   bCtx.fillRect(0, 0, size, size);
 
   if (themeKey === "wood") {
-    ctx.fillStyle = "#4c2d19";
+    ctx.fillStyle = "#D8A47B";
     ctx.fillRect(0, 0, size, size);
     for (let y = 0; y < size; y++) {
       const wave = Math.sin(y * 0.05) * 14 + Math.sin(y * 0.13) * 6;
-      const tone = 68 + Math.floor(Math.sin((y + wave) * 0.09) * 18 + (Math.random() - 0.5) * 6);
-      ctx.fillStyle = `rgb(${tone + 18}, ${Math.floor(tone * 0.62)}, ${Math.floor(tone * 0.34)})`;
+      const tone = 186 + Math.floor(Math.sin((y + wave) * 0.09) * 18 + (Math.random() - 0.5) * 5);
+      ctx.fillStyle = `rgb(${tone + 22}, ${Math.floor(tone * 0.78)}, ${Math.floor(tone * 0.58)})`;
       ctx.fillRect(0, y, size, 1);
 
-      const bv = 110 + Math.floor(Math.sin((y + wave) * 0.12) * 28);
+      const bv = 115 + Math.floor(Math.sin((y + wave) * 0.12) * 24);
       bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
       bCtx.fillRect(0, y, size, 1);
     }
-    // Plank seams
-    ctx.strokeStyle = "rgba(20, 10, 5, 0.45)";
+    ctx.strokeStyle = "rgba(140, 88, 52, 0.22)";
     ctx.lineWidth = 2;
     for (let y = 0; y < size; y += 128) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(size, y);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
     }
   } else if (themeKey === "casino") {
-    ctx.fillStyle = "#0e5536";
+    ctx.fillStyle = "#3B5534";
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < 16000; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
-      const alpha = Math.random() * 0.12;
-      ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,25,12,${alpha * 1.4})`;
+      const alpha = Math.random() * 0.1;
+      ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(30,48,26,${alpha * 1.4})`;
       ctx.fillRect(x, y, 2, 2);
-
-      const bv = 100 + Math.floor(Math.random() * 55);
+      const bv = 105 + Math.floor(Math.random() * 48);
       bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
       bCtx.fillRect(x, y, 2, 2);
     }
   } else {
-    // Space slate with fine brushed metallic/mineral grain
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 20, size / 2, size / 2, size * 0.72);
-    grad.addColorStop(0, "#15233d");
-    grad.addColorStop(1, "#090f1d");
+    // Sky Liquid Glass studio surface (#87B7E8 -> #FFFFFF -> #F3C6A5)
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, "#87B7E8");
+    grad.addColorStop(0.52, "#F7FAFE");
+    grad.addColorStop(1, "#F3C6A5");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 10000; i++) {
+    for (let i = 0; i < 6000; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
-      const a = Math.random() * 0.08;
-      ctx.fillStyle = `rgba(148,163,184,${a})`;
+      ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.14})`;
       ctx.fillRect(x, y, 2, 2);
-    }
-    for (let i = 0; i < 180; i++) {
-      ctx.fillStyle = `rgba(224,242,254,${0.25 + Math.random() * 0.65})`;
-      ctx.beginPath();
-      ctx.arc(Math.random() * size, Math.random() * size, Math.random() * 1.4, 0, Math.PI * 2);
-      ctx.fill();
     }
   }
 
@@ -457,13 +443,13 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.28;
   renderer.setSize(containerEl.clientWidth || 800, containerEl.clientHeight || 600);
   containerEl.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(TABLE_THEMES.space.bg);
-  scene.fog = new THREE.FogExp2(TABLE_THEMES.space.fog, 0.011);
+  scene.background = new THREE.Color(TABLE_THEMES.sky.bg);
+  scene.fog = new THREE.FogExp2(TABLE_THEMES.sky.fog, 0.008);
 
   // #15: RoomEnvironment PMREM for crisp metallic reflections
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -492,12 +478,15 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   let cameraGoal = null;
   let followPawnId = null;
 
-  // Lighting
-  const hemiLight = new THREE.HemisphereLight("#dbeafe", "#1e293b", 0.9);
+  // Bright, balanced global illumination
+  const ambientLight = new THREE.AmbientLight("#ffffff", 0.58);
+  scene.add(ambientLight);
+
+  const hemiLight = new THREE.HemisphereLight("#ffffff", "#f3c6a5", 1.45);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight("#fff7ed", 1.7);
-  keyLight.position.set(16, 28, 14);
+  const keyLight = new THREE.DirectionalLight("#fffaf0", 2.05);
+  keyLight.position.set(16, 30, 14);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.width = 2048;
   keyLight.shadow.mapSize.height = 2048;
@@ -507,26 +496,30 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   keyLight.shadow.camera.right = 24;
   keyLight.shadow.camera.top = 24;
   keyLight.shadow.camera.bottom = -24;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.bias = -0.0004;
   scene.add(keyLight);
 
-  const rimLight = new THREE.PointLight("#38bdf8", 1.35, 65);
-  rimLight.position.set(-18, 12, -16);
-  scene.add(rimLight);
-  const rimTargetColor = new THREE.Color("#38bdf8");
+  const fillLight = new THREE.DirectionalLight("#e0f2fe", 0.9);
+  fillLight.position.set(-18, 22, -12);
+  scene.add(fillLight);
 
-  const warmFill = new THREE.PointLight("#fbbf24", 0.75, 58);
-  warmFill.position.set(14, 10, -14);
+  const rimLight = new THREE.PointLight("#87B7E8", 1.25, 65);
+  rimLight.position.set(-18, 13, -16);
+  scene.add(rimLight);
+  const rimTargetColor = new THREE.Color("#87B7E8");
+
+  const warmFill = new THREE.PointLight("#F3C6A5", 1.0, 62);
+  warmFill.position.set(14, 12, -14);
   scene.add(warmFill);
 
   // Tabletop Surface
-  const initialTex = createTableTextures("space");
+  const initialTex = createTableTextures("sky");
   const tableMat = new THREE.MeshStandardMaterial({
     map: initialTex.map,
     bumpMap: initialTex.bumpMap,
-    bumpScale: 0.08,
-    roughness: 0.85,
-    metalness: 0.1
+    bumpScale: 0.05,
+    roughness: 0.72,
+    metalness: 0.05
   });
   const tableMesh = new THREE.Mesh(new THREE.CylinderGeometry(54, 54, 1, 72), tableMat);
   tableMesh.position.y = -0.9;
@@ -534,9 +527,9 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   scene.add(tableMesh);
 
   const haloMat = new THREE.MeshBasicMaterial({
-    color: TABLE_THEMES.space.haloColor,
+    color: TABLE_THEMES.sky.haloColor,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.28,
     side: THREE.DoubleSide
   });
   const haloMesh = new THREE.Mesh(new THREE.RingGeometry(15.25, 15.48, 96), haloMat);
@@ -549,9 +542,9 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   scene.add(boardGroup);
 
   const baseMat = new THREE.MeshStandardMaterial({
-    color: TABLE_THEMES.space.baseColor,
-    roughness: 0.44,
-    metalness: 0.32
+    color: TABLE_THEMES.sky.baseColor,
+    roughness: 0.32,
+    metalness: 0.14
   });
   const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(14.55, 15.15, 0.82, 84), baseMat);
   baseDisc.position.y = -0.02;
@@ -559,9 +552,14 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   baseDisc.castShadow = true;
   boardGroup.add(baseDisc);
 
+  const innerPlateMat = new THREE.MeshStandardMaterial({
+    color: TABLE_THEMES.sky.innerColor,
+    roughness: 0.45,
+    metalness: 0.12
+  });
   const innerPlate = new THREE.Mesh(
     new THREE.CylinderGeometry(10.75, 10.75, 0.08, 64),
-    new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.55, metalness: 0.32 })
+    innerPlateMat
   );
   innerPlate.position.y = 0.37;
   innerPlate.receiveShadow = true;
@@ -1104,15 +1102,17 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   }
 
   function setTableTheme(themeKey) {
-    const theme = TABLE_THEMES[themeKey] || TABLE_THEMES.space;
+    const key = TABLE_THEMES[themeKey] ? themeKey : "sky";
+    const theme = TABLE_THEMES[key];
     scene.background.set(theme.bg);
     scene.fog.color.set(theme.fog);
     baseMat.color.set(theme.baseColor);
+    innerPlateMat.color.set(theme.innerColor);
     haloMat.color.set(theme.haloColor);
     hemiLight.color.set(theme.hemiSky);
     hemiLight.groundColor.set(theme.hemiGround);
 
-    const newTex = createTableTextures(themeKey);
+    const newTex = createTableTextures(key);
     if (tableMat.map) tableMat.map.dispose();
     if (tableMat.bumpMap) tableMat.bumpMap.dispose();
     tableMat.map = newTex.map;
@@ -1151,7 +1151,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
       const cat = categories[state.activeCard.categoryIndex];
       if (cat) rimTargetColor.set(cat.color);
     } else {
-      rimTargetColor.set("#38bdf8");
+      rimTargetColor.set("#87B7E8");
     }
 
     reachableSet = new Set(canInteract && state.phase === "MOVE" ? state.reachable || [] : []);

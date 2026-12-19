@@ -77,7 +77,7 @@ export function createNetClient() {
 
   function ensurePeerJS() {
     if (typeof globalThis.Peer !== "function") {
-      throw new Error("PeerJS n'est pas chargé. Vérifiez votre connexion Internet.");
+      throw new Error("Module réseau indisponible. Vérifiez votre connexion Internet.");
     }
     return globalThis.Peer;
   }
@@ -125,7 +125,7 @@ export function createNetClient() {
       if (!settled) {
         settled = true;
         destroyPeer();
-        cb?.({ ok: false, error: "Impossible de joindre le serveur de signalisation PeerJS." });
+        cb?.({ ok: false, error: "Impossible de joindre le serveur de salons." });
       }
     }, 12000);
 
@@ -189,7 +189,7 @@ export function createNetClient() {
         destroyPeer();
         cb?.({
           ok: false,
-          error: `Erreur PeerJS : ${err?.type || err?.message || "connexion impossible"}`
+          error: `Erreur de connexion : ${err?.type || err?.message || "connexion impossible"}`
         });
       }
     });
@@ -283,7 +283,7 @@ export function createNetClient() {
           settled = true;
           clearTimeout(timeout);
           destroyPeer();
-          cb?.({ ok: false, error: "Connexion P2P au salon impossible." });
+          cb?.({ ok: false, error: "Connexion au salon impossible." });
         }
       });
     });
@@ -297,7 +297,7 @@ export function createNetClient() {
           ok: false,
           error: err?.type === "peer-unavailable"
             ? "Salon introuvable (code invalide ou hôte déconnecté)."
-            : `Erreur réseau P2P : ${err?.type || err?.message || "inconnue"}`
+            : `Erreur réseau : ${err?.type || err?.message || "inconnue"}`
         });
       }
     });

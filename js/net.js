@@ -2,7 +2,7 @@
 import { createGameEngine, makeRoomCode } from "./engine.js";
 
 // Remplacez par votre URL exacte Render si Render ajoute un suffixe (ex. -xxxx).
-const RENDER_SERVER_URL = "https://trivial-pursuit.onrender.com";
+const RENDER_SERVER_URL = "https://trivial-pursuit-3d.onrender.com";
 
 const SERVER_EVENTS = [
   "state_update",

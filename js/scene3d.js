@@ -7,7 +7,8 @@ import {
   DEFAULT_CATEGORIES,
   createBoardGraph,
   degToRad,
-  polarXZ
+  polarXZ,
+  getContrastTextColor
 } from "../shared/board.js";
 
 const DIE_ROTATIONS = {
@@ -139,8 +140,12 @@ function createTableTextures(themeKey) {
   return { map, bumpMap };
 }
 
-// Rich ornamental artwork inside the 6 blank inner pie sectors
-function createInnerBoardTexture(themeKey) {
+// Classic Trivial Pursuit colored inner pie sectors with duotone themed art & category labels
+function createInnerBoardTexture(themeKey, categoriesList) {
+  const cats = Array.isArray(categoriesList) && categoriesList.length === 6
+    ? categoriesList
+    : DEFAULT_CATEGORIES;
+
   const size = 1024;
   const cx = size / 2;
   const cy = size / 2;
@@ -152,103 +157,38 @@ function createInnerBoardTexture(themeKey) {
   canvas.height = size;
   const ctx = canvas.getContext("2d");
 
-  const pal = themeKey === "casino"
-    ? {
-        bgIn: "#365030",
-        bgOut: "#263B22",
-        gold: "#F3C6A5",
-        goldSoft: "rgba(243, 198, 165, 0.38)",
-        accent: "rgba(255, 255, 255, 0.22)",
-        ray: "rgba(243, 198, 165, 0.08)",
-        text: "#F3C6A5",
-        medallionFill: "rgba(255, 255, 255, 0.06)"
-      }
+  const baseColor = themeKey === "casino"
+    ? "#2C4227"
     : themeKey === "wood"
-      ? {
-          bgIn: "#FBF4EC",
-          bgOut: "#EAD7C3",
-          gold: "#B8804A",
-          goldSoft: "rgba(184, 128, 74, 0.4)",
-          accent: "rgba(255, 122, 89, 0.28)",
-          ray: "rgba(184, 128, 74, 0.085)",
-          text: "#7B4F28",
-          medallionFill: "rgba(184, 128, 74, 0.08)"
-        }
-      : {
-          bgIn: "#FFFFFF",
-          bgOut: "#DCE8F6",
-          gold: "#C89B3C",
-          goldSoft: "rgba(135, 183, 232, 0.45)",
-          accent: "rgba(255, 122, 89, 0.32)",
-          ray: "rgba(135, 183, 232, 0.13)",
-          text: "#3B5534",
-          medallionFill: "rgba(135, 183, 232, 0.12)"
-        };
-
-  // Radial shaded background
-  const bg = ctx.createRadialGradient(cx, cy, worldToPx(2.4), cx, cy, R);
-  bg.addColorStop(0, pal.bgIn);
-  bg.addColorStop(0.68, pal.bgIn);
-  bg.addColorStop(1, pal.bgOut);
-  ctx.fillStyle = bg;
+      ? "#F0DFCD"
+      : "#EEF4FB";
+  ctx.fillStyle = baseColor;
   ctx.fillRect(0, 0, size, size);
 
-  // Subtle guilloché sunburst rays radiating from the center
   ctx.save();
   ctx.translate(cx, cy);
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
-    ctx.strokeStyle = i % 2 === 0 ? pal.ray : "rgba(255,255,255,0.03)";
-    ctx.lineWidth = i % 6 === 0 ? 3 : 1.4;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * worldToPx(3.0), Math.sin(a) * worldToPx(3.0));
-    ctx.lineTo(Math.cos(a) * worldToPx(10.5), Math.sin(a) * worldToPx(10.5));
-    ctx.stroke();
-  }
 
-  // Concentric decorative rings + compass graduation ticks
-  for (const [wr, lw, dash, col] of [
-    [3.35, 2.5, [], pal.gold],
-    [4.45, 1.5, [6, 8], pal.goldSoft],
-    [6.95, 2.2, [], pal.goldSoft],
-    [9.45, 2, [4, 7], pal.goldSoft],
-    [10.22, 2.8, [], pal.gold]
-  ]) {
+  function drawArcText(text, radiusPx, centerAngle, maxSpreadRad, fontSizePx, color, flipBottom = false) {
+    const label = String(text || "").toUpperCase();
+    if (!label) return;
+    const chars = Array.from(label);
     ctx.save();
-    ctx.strokeStyle = col;
-    ctx.lineWidth = lw;
-    ctx.setLineDash(dash);
-    ctx.beginPath();
-    ctx.arc(0, 0, worldToPx(wr), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Delicate outer tick marks around r = 10.22
-  for (let i = 0; i < 120; i++) {
-    const a = (i / 120) * Math.PI * 2;
-    const inner = i % 5 === 0 ? 9.88 : 10.04;
-    ctx.strokeStyle = i % 5 === 0 ? pal.gold : pal.goldSoft;
-    ctx.lineWidth = i % 5 === 0 ? 2 : 1;
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * worldToPx(inner), Math.sin(a) * worldToPx(inner));
-    ctx.lineTo(Math.cos(a) * worldToPx(10.22), Math.sin(a) * worldToPx(10.22));
-    ctx.stroke();
-  }
-
-  // Helper: draw curved arc text
-  function drawArcText(text, radiusPx, centerAngle, spreadRad, font, color, flipBottom = false) {
-    ctx.save();
-    ctx.font = font;
-    ctx.fillStyle = color;
+    ctx.font = `900 ${fontSizePx}px Inter, -apple-system, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    const chars = Array.from(text);
-    const step = chars.length > 1 ? spreadRad / (chars.length - 1) : 0;
+
+    // Fit spread nicely inside the slice width
+    const desiredSpread = Math.min(maxSpreadRad, Math.max(0.16, chars.length * 0.044));
+    const step = chars.length > 1 ? desiredSpread / (chars.length - 1) : 0;
+
+    ctx.shadowColor = color === "#ffffff" ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.5)";
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = color;
+
     chars.forEach((ch, idx) => {
       const a = flipBottom
-        ? centerAngle + spreadRad / 2 - idx * step
-        : centerAngle - spreadRad / 2 + idx * step;
+        ? centerAngle + desiredSpread / 2 - idx * step
+        : centerAngle - desiredSpread / 2 + idx * step;
       ctx.save();
       ctx.rotate(a);
       ctx.translate(radiusPx, 0);
@@ -259,184 +199,211 @@ function createInnerBoardTexture(themeKey) {
     ctx.restore();
   }
 
-  // Helper: draw ornate 8-point compass rose / rosette medallion
-  function drawCompassRose(x, y, radiusPx) {
+  function drawDuotoneMotif(catIndex, x, y, r, lightCol) {
     ctx.save();
     ctx.translate(x, y);
+    ctx.strokeStyle = lightCol;
+    ctx.fillStyle = lightCol;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
 
-    // Outer scalloped frame
-    ctx.fillStyle = pal.medallionFill;
-    ctx.strokeStyle = pal.gold;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, radiusPx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = pal.goldSoft;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, radiusPx * 0.84, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Small dots around perimeter
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      ctx.fillStyle = i % 2 === 0 ? pal.gold : pal.accent;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * radiusPx * 0.92, Math.sin(a) * radiusPx * 0.92, i % 2 === 0 ? 3.2 : 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 4 minor diagonal points
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
+    // Background sunburst glow behind motif
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
       ctx.save();
-      ctx.rotate(a);
-      ctx.fillStyle = pal.goldSoft;
-      ctx.strokeStyle = pal.gold;
-      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.11;
       ctx.beginPath();
-      ctx.moveTo(0, -radiusPx * 0.62);
-      ctx.lineTo(radiusPx * 0.14, 0);
-      ctx.lineTo(0, radiusPx * 0.62);
-      ctx.lineTo(-radiusPx * 0.14, 0);
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, r * 1.65, a - 0.1, a + 0.1);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.lineWidth = Math.max(3, r * 0.065);
+    if (catIndex === 0) {
+      // Géographie: globe + meridians + mountain peaks + compass
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.34, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.72, 0); ctx.lineTo(r * 0.72, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.62, -r * 0.34); ctx.lineTo(r * 0.62, -r * 0.34); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.62, r * 0.34); ctx.lineTo(r * 0.62, r * 0.34); ctx.stroke();
+      ctx.globalAlpha *= 0.65;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.1, r * 0.75); ctx.lineTo(-r * 0.65, r * 0.2); ctx.lineTo(-r * 0.25, r * 0.75);
+      ctx.moveTo(r * 0.25, r * 0.75); ctx.lineTo(r * 0.72, r * 0.1); ctx.lineTo(r * 1.12, r * 0.75);
       ctx.stroke();
-      ctx.restore();
-    }
-
-    // 4 major cardinal points (two-tone bevel look)
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
+    } else if (catIndex === 1) {
+      // Divertissement: clapperboard + stars + film dots
       ctx.save();
-      ctx.rotate(a);
-      // Left bright half
-      ctx.fillStyle = pal.gold;
-      ctx.beginPath();
-      ctx.moveTo(0, -radiusPx * 0.82);
-      ctx.lineTo(0, 0);
-      ctx.lineTo(-radiusPx * 0.18, 0);
-      ctx.closePath();
-      ctx.fill();
-      // Right tinted half
-      ctx.fillStyle = pal.accent;
-      ctx.beginPath();
-      ctx.moveTo(0, -radiusPx * 0.82);
-      ctx.lineTo(radiusPx * 0.18, 0);
-      ctx.lineTo(0, 0);
-      ctx.closePath();
-      ctx.fill();
+      ctx.rotate(-0.1);
+      ctx.beginPath(); ctx.roundRect(-r * 0.68, -r * 0.3, r * 1.36, r * 0.92, 12); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.68, -r * 0.02); ctx.lineTo(r * 0.68, -r * 0.02); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.68, -r * 0.35); ctx.lineTo(r * 0.62, -r * 0.66); ctx.stroke();
+      for (const sx of [-0.36, 0, 0.36]) {
+        ctx.beginPath(); ctx.moveTo(r * sx, -r * 0.42); ctx.lineTo(r * (sx + 0.12), -r * 0.14); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(-r * 0.28, r * 0.28, r * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.28, r * 0.28, r * 0.1, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+      // Sparkle star
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const sr = i % 2 === 0 ? r * 0.26 : r * 0.11;
+        const sa = (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(r * 0.78 + Math.cos(sa) * sr, -r * 0.62 + Math.sin(sa) * sr);
+        else ctx.lineTo(r * 0.78 + Math.cos(sa) * sr, -r * 0.62 + Math.sin(sa) * sr);
+      }
+      ctx.closePath(); ctx.fill();
+    } else if (catIndex === 2) {
+      // Histoire: classical temple pediment + columns + hourglass
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.78, -r * 0.22);
+      ctx.lineTo(0, -r * 0.72);
+      ctx.lineTo(r * 0.78, -r * 0.22);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.84, r * 0.66); ctx.lineTo(r * 0.84, r * 0.66); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.76, r * 0.52); ctx.lineTo(r * 0.76, r * 0.52); ctx.stroke();
+      for (const cxOff of [-0.52, -0.18, 0.18, 0.52]) {
+        ctx.beginPath(); ctx.moveTo(r * cxOff, -r * 0.18); ctx.lineTo(r * cxOff, r * 0.52); ctx.stroke();
+      }
+    } else if (catIndex === 3) {
+      // Arts & Littérature: open book + quill feather
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.18);
+      ctx.quadraticCurveTo(-r * 0.45, -r * 0.42, -r * 0.82, -r * 0.22);
+      ctx.lineTo(-r * 0.82, r * 0.46);
+      ctx.quadraticCurveTo(-r * 0.42, r * 0.28, 0, r * 0.54);
+      ctx.quadraticCurveTo(r * 0.42, r * 0.28, r * 0.82, r * 0.46);
+      ctx.lineTo(r * 0.82, -r * 0.22);
+      ctx.quadraticCurveTo(r * 0.45, -r * 0.42, 0, -r * 0.18);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.18); ctx.lineTo(0, r * 0.54); ctx.stroke();
+      // Feather quill
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.12, r * 0.15);
+      ctx.quadraticCurveTo(r * 0.08, -r * 0.58, r * 0.66, -r * 0.78);
+      ctx.quadraticCurveTo(r * 0.48, -r * 0.22, -r * 0.12, r * 0.15);
+      ctx.stroke();
+    } else if (catIndex === 4) {
+      // Sciences & Nature: atom orbits + central nucleus + leaves
+      for (const ang of [0, Math.PI / 3, -Math.PI / 3]) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.82, r * 0.3, ang, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.15, 0, Math.PI * 2); ctx.fill();
+      // Subtle electrons
+      ctx.beginPath(); ctx.arc(r * 0.82, 0, r * 0.07, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(-r * 0.41, r * 0.71, r * 0.07, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Sports & Loisirs: trophy cup + laurels + ball lines
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.46, -r * 0.58);
+      ctx.lineTo(r * 0.46, -r * 0.58);
+      ctx.quadraticCurveTo(r * 0.46, r * 0.14, 0, r * 0.22);
+      ctx.quadraticCurveTo(-r * 0.46, r * 0.14, -r * 0.46, -r * 0.58);
+      ctx.stroke();
+      // Handles
+      ctx.beginPath();
+      ctx.arc(-r * 0.52, -r * 0.26, r * 0.2, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r * 0.52, -r * 0.26, r * 0.2, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.stroke();
+      // Pedestal
+      ctx.beginPath(); ctx.moveTo(0, r * 0.22); ctx.lineTo(0, r * 0.58); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-r * 0.4, r * 0.62); ctx.lineTo(r * 0.4, r * 0.62); ctx.stroke();
     }
 
-    // Center jewel
-    ctx.fillStyle = pal.bgIn;
-    ctx.strokeStyle = pal.gold;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, radiusPx * 0.17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = pal.gold;
-    ctx.beginPath();
-    ctx.arc(0, 0, radiusPx * 0.08, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.restore();
   }
 
-  // Helper: draw 4-point sparkle diamond
-  function drawDiamondStar(x, y, r, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, -r);
-    ctx.quadraticCurveTo(0, 0, r, 0);
-    ctx.quadraticCurveTo(0, 0, 0, r);
-    ctx.quadraticCurveTo(0, 0, -r, 0);
-    ctx.quadraticCurveTo(0, 0, 0, -r);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Draw the 6 blank inner pie slice frames & alternating motifs
   for (let s = 0; s < 6; s++) {
+    const cat = cats[s] || DEFAULT_CATEGORIES[s];
     const centerDeg = s * 60 - 60;
     const centerRad = degToRad(centerDeg);
-    const halfSpan = degToRad(19.5); // safely inset away from spokes!
-    const innerR = worldToPx(4.25);
-    const outerR = worldToPx(9.65);
+    const halfSpan = degToRad(21.2);
+    const a0 = centerRad - halfSpan;
+    const a1 = centerRad + halfSpan;
+    const innerR = worldToPx(3.45);
+    const outerR = worldToPx(10.08);
+    const midR = worldToPx(6.55);
 
-    // Double arched slice frame
-    for (const [inset, lw, col] of [
-      [0, 2.6, pal.gold],
-      [10, 1.3, pal.goldSoft]
-    ]) {
-      const a0 = centerRad - halfSpan + inset * 0.0022;
-      const a1 = centerRad + halfSpan - inset * 0.0022;
-      const rIn = innerR + inset;
-      const rOut = outerR - inset;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.beginPath();
-      ctx.arc(0, 0, rOut, a0, a1);
-      ctx.arc(0, 0, rIn, a1, a0, true);
-      ctx.closePath();
-      ctx.stroke();
-    }
+    const isBright = getContrastTextColor(cat.color) === "#0f172a";
+    const motifCol = isBright ? "rgba(15, 23, 42, 0.24)" : "rgba(255, 255, 255, 0.38)";
+    const labelCol = isBright ? "#1f2937" : "#ffffff";
 
-    // Small corner dots inside each frame
-    for (const rCorner of [innerR + 18, outerR - 18]) {
-      for (const aOff of [-halfSpan + 0.065, halfSpan - 0.065]) {
-        const ax = Math.cos(centerRad + aOff) * rCorner;
-        const ay = Math.sin(centerRad + aOff) * rCorner;
-        ctx.fillStyle = pal.gold;
-        ctx.beginPath();
-        ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    // Draw clipped colored pie wedge
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, a0, a1);
+    ctx.arc(0, 0, innerR, a1, a0, true);
+    ctx.closePath();
 
-    const midR = worldToPx(6.95);
-    const mx = Math.cos(centerRad) * midR;
-    const my = Math.sin(centerRad) * midR;
+    const wGrad = ctx.createRadialGradient(
+      Math.cos(centerRad) * midR,
+      Math.sin(centerRad) * midR,
+      worldToPx(0.8),
+      Math.cos(centerRad) * midR,
+      Math.sin(centerRad) * midR,
+      worldToPx(5.2)
+    );
+    wGrad.addColorStop(0, cat.color);
+    wGrad.addColorStop(1, cat.color);
+    ctx.fillStyle = wGrad;
+    ctx.fill();
 
-    if (s % 2 === 0) {
-      // Ornamental crest + curved TRIVIAL PURSUIT lettering
-      const flipBottom = centerDeg > 0 && centerDeg < 180;
-      drawArcText(
-        "TRIVIAL PURSUIT",
-        worldToPx(8.35),
-        centerRad,
-        0.52,
-        "800 22px Inter, Georgia, serif",
-        pal.text,
-        flipBottom
-      );
-      drawCompassRose(mx, my, worldToPx(1.18));
-      drawDiamondStar(Math.cos(centerRad) * worldToPx(5.12), Math.sin(centerRad) * worldToPx(5.12), 14, pal.gold);
-      drawDiamondStar(Math.cos(centerRad - 0.14) * worldToPx(5.26), Math.sin(centerRad - 0.14) * worldToPx(5.26), 8, pal.accent);
-      drawDiamondStar(Math.cos(centerRad + 0.14) * worldToPx(5.26), Math.sin(centerRad + 0.14) * worldToPx(5.26), 8, pal.accent);
-    } else {
-      // Large ornate rosette medallion + flanking sparkles
-      drawCompassRose(mx, my, worldToPx(1.62));
-      drawDiamondStar(Math.cos(centerRad) * worldToPx(4.86), Math.sin(centerRad) * worldToPx(4.86), 11, pal.gold);
-      drawDiamondStar(Math.cos(centerRad) * worldToPx(9.05), Math.sin(centerRad) * worldToPx(9.05), 11, pal.gold);
-      drawArcText(
-        "EDITION CLASSIQUE",
-        worldToPx(8.98),
-        centerRad,
-        0.38,
-        "700 13px Inter, sans-serif",
-        pal.gold,
-        centerDeg > 0 && centerDeg < 180
-      );
-    }
+    // Subtle white translucent sheen across center of wedge
+    ctx.clip();
+    const sheen = ctx.createRadialGradient(
+      Math.cos(centerRad) * worldToPx(6.8),
+      Math.sin(centerRad) * worldToPx(6.8),
+      10,
+      Math.cos(centerRad) * worldToPx(6.8),
+      Math.sin(centerRad) * worldToPx(6.8),
+      worldToPx(4.8)
+    );
+    sheen.addColorStop(0, "rgba(255,255,255,0.28)");
+    sheen.addColorStop(1, "rgba(0,0,0,0.14)");
+    ctx.fillStyle = sheen;
+    ctx.fillRect(-R, -R, size, size);
+
+    // Duotone illustration watermark inside wedge
+    drawDuotoneMotif(
+      s,
+      Math.cos(centerRad) * worldToPx(6.45),
+      Math.sin(centerRad) * worldToPx(6.45),
+      worldToPx(1.85),
+      motifCol
+    );
+
+    // Curved category name right on its color!
+    const flipBottom = centerDeg > 0 && centerDeg < 180;
+    const catName = cat.name || DEFAULT_CATEGORIES[s].name;
+    const fontSize = catName.length > 14 ? 22 : catName.length > 10 ? 25 : 28;
+    drawArcText(
+      catName,
+      worldToPx(9.12),
+      centerRad,
+      0.56,
+      fontSize,
+      labelCol,
+      flipBottom
+    );
+
+    ctx.restore();
+
+    // Crisp white border framing each colored category wedge
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 6.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, a0, a1);
+    ctx.arc(0, 0, innerR, a1, a0, true);
+    ctx.closePath();
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -873,12 +840,13 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   innerPlate.receiveShadow = true;
   boardGroup.add(innerPlate);
 
-  // Ornamental high-res inner board disc (sits cleanly flush on top of innerPlate)
-  const initialInnerTex = createInnerBoardTexture("sky");
+  // Classic colored inner wedges disc (sits cleanly flush on top of innerPlate)
+  let currentThemeKey = "sky";
+  const initialInnerTex = createInnerBoardTexture(currentThemeKey, categories);
   const innerArtMat = new THREE.MeshStandardMaterial({
     map: initialInnerTex,
-    roughness: 0.48,
-    metalness: 0.1
+    roughness: 0.42,
+    metalness: 0.08
   });
   const innerArtDisc = new THREE.Mesh(new THREE.CircleGeometry(10.72, 96), innerArtMat);
   innerArtDisc.rotation.x = -Math.PI / 2;
@@ -890,13 +858,11 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   const chromeMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.18, metalness: 0.92 });
   const steelMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.22, metalness: 0.88 });
 
-  // Thin 3D metallic gold inlay rings catching specular light across the inner plate
-  for (const inlayR of [6.95, 10.52]) {
-    const inlay = new THREE.Mesh(new THREE.TorusGeometry(inlayR, 0.032, 10, 96), goldMat);
-    inlay.rotation.x = Math.PI / 2;
-    inlay.position.y = 0.422;
-    boardGroup.add(inlay);
-  }
+  // Outer 3D metallic gold inlay ring framing all 6 colored sectors cleanly
+  const outerInlay = new THREE.Mesh(new THREE.TorusGeometry(10.52, 0.036, 10, 96), goldMat);
+  outerInlay.rotation.x = Math.PI / 2;
+  outerInlay.position.y = 0.422;
+  boardGroup.add(outerInlay);
 
   const trimTorus = new THREE.Mesh(new THREE.TorusGeometry(14.28, 0.18, 16, 96), goldMat);
   trimTorus.rotation.x = Math.PI / 2;
@@ -1414,8 +1380,17 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     }
   }
 
+  function refreshInnerBoardTexture() {
+    const newInnerTex = createInnerBoardTexture(currentThemeKey, categories);
+    if (innerArtMat.map) innerArtMat.map.dispose();
+    innerArtMat.map = newInnerTex;
+    innerArtMat.needsUpdate = true;
+  }
+
+  let lastCatsKey = JSON.stringify(categories);
   function updateCategoryColors(newCategories) {
     if (!Array.isArray(newCategories) || newCategories.length !== 6) return;
+    const nextKey = JSON.stringify(newCategories);
     categories = newCategories.map((c) => ({ ...c }));
     for (const tile of tileMeshes.values()) {
       if (tile.type === "color" && tile.colorIndex !== null) {
@@ -1428,10 +1403,15 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     for (const entry of pawnEntries.values()) {
       for (let i = 0; i < 6; i++) entry.wedges[i].mat.color.set(categories[i].color);
     }
+    if (nextKey !== lastCatsKey) {
+      lastCatsKey = nextKey;
+      refreshInnerBoardTexture();
+    }
   }
 
   function setTableTheme(themeKey) {
     const key = TABLE_THEMES[themeKey] ? themeKey : "sky";
+    currentThemeKey = key;
     const theme = TABLE_THEMES[key];
     scene.background.set(theme.bg);
     scene.fog.color.set(theme.fog);
@@ -1448,10 +1428,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     tableMat.bumpMap = newTex.bumpMap;
     tableMat.needsUpdate = true;
 
-    const newInnerTex = createInnerBoardTexture(key);
-    if (innerArtMat.map) innerArtMat.map.dispose();
-    innerArtMat.map = newInnerTex;
-    innerArtMat.needsUpdate = true;
+    refreshInnerBoardTexture();
   }
 
   function setAutoCamera(enabled) {

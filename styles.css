@@ -372,8 +372,9 @@ kbd {
 
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 72px;
+  grid-template-columns: minmax(0, 1fr) 64px;
   gap: 10px;
+  align-items: end;
   margin-bottom: 12px;
 }
 
@@ -381,6 +382,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
   font-size: 0.76rem;
   color: var(--forest-muted);
   font-weight: 700;
@@ -389,6 +391,8 @@ kbd {
 .field input[type="text"],
 .join-row input[type="text"],
 select {
+  width: 100%;
+  min-width: 0;
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 14px;
@@ -410,14 +414,31 @@ select:focus {
 }
 
 .field-color input[type="color"] {
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
   height: 42px;
   border: 2px solid #FFFFFF;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.7);
-  padding: 2px;
+  background: transparent;
+  padding: 0;
+  overflow: hidden;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(59, 85, 52, 0.12);
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: inherit;
+}
+
+input[type="color"]::-moz-color-swatch {
+  border: none;
+  border-radius: inherit;
 }
 
 .swatch-row {
@@ -676,11 +697,14 @@ select:focus {
 }
 
 .lobby-player-color {
-  width: 26px;
-  height: 26px;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   border: 2px solid #FFFFFF;
   padding: 0;
+  overflow: hidden;
   background: transparent;
   cursor: pointer;
   flex-shrink: 0;
@@ -1948,11 +1972,14 @@ select:focus {
 }
 
 .cat-editor-row input[type="color"] {
+  appearance: none;
+  -webkit-appearance: none;
   width: 44px;
   height: 36px;
   border-radius: 10px;
   border: 2px solid #FFFFFF;
   padding: 0;
+  overflow: hidden;
   background: transparent;
   cursor: pointer;
 }
@@ -2362,6 +2389,20 @@ select:focus {
   .setting-row {
     flex-wrap: wrap;
     gap: 6px;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr) 56px;
+    gap: 8px;
+  }
+
+  .field-color input[type="color"] {
+    height: 44px;
+  }
+
+  .lobby-player-row {
+    gap: 6px;
+    padding: 8px 9px;
   }
 }
 
@@ -2869,4 +2910,49 @@ html[data-theme="dark"] .room-pill,
 html[data-theme="dark"] .hud-notice,
 html[data-theme="dark"] .hud-action-pill {
   color: #F1F5F9;
+}
+
+/* Soften bright contours on color pickers & swatches in dark mode */
+html[data-theme="dark"] .field-color input[type="color"],
+html[data-theme="dark"] .lobby-player-color,
+html[data-theme="dark"] .cat-editor-row input[type="color"],
+html[data-theme="dark"] .swatch-btn {
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+}
+
+html[data-theme="dark"] .swatch-btn.active {
+  box-shadow: 0 0 0 2.5px #87B7E8, 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Readable light text/strokes where light mode used dark var(--forest) */
+html[data-theme="dark"] .lobby-section-header,
+html[data-theme="dark"] .setting-row,
+html[data-theme="dark"] .audio-row-head,
+html[data-theme="dark"] .duel-section-label,
+html[data-theme="dark"] .duel-status-pill,
+html[data-theme="dark"] .duel-steal-pill,
+html[data-theme="dark"] .duel-splash-kicker,
+html[data-theme="dark"] .duel-splash-cat {
+  color: #E2E8F0;
+}
+
+html[data-theme="dark"] .ring-timer .rt-fg {
+  stroke: #87B7E8;
+}
+
+html[data-theme="dark"] .card-front.glow-ok,
+html[data-theme="dark"] .duel-card-modal.glow-ok {
+  box-shadow: 0 0 0 3px #4ade80, 0 0 36px rgba(74, 222, 128, 0.35);
+}
+
+/* Prevent white background flash on focus in dark mode */
+html[data-theme="dark"] .field input[type="text"]:focus,
+html[data-theme="dark"] .join-row input[type="text"]:focus,
+html[data-theme="dark"] .lobby-player-name:focus,
+html[data-theme="dark"] select:focus {
+  background: rgba(10, 16, 28, 0.88);
+  border-color: #87B7E8;
+  color: #FFFFFF;
 }

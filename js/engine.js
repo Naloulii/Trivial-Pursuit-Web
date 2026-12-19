@@ -111,12 +111,23 @@ export function createGameEngine({
     });
   }
 
+  function hslToHex(h, s, l) {
+    s /= 100;
+    l /= 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const toHex = (x) => Math.round(255 * x).toString(16).padStart(2, "0");
+    return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+  }
+
   function nextAvailableColor() {
     const used = new Set(room.players.map((p) => p.color.toLowerCase()));
-    return (
-      DEFAULT_PLAYER_COLORS.find((c) => !used.has(c.toLowerCase())) ||
-      DEFAULT_PLAYER_COLORS[room.players.length % DEFAULT_PLAYER_COLORS.length]
-    );
+    const freeDefault = DEFAULT_PLAYER_COLORS.find((c) => !used.has(c.toLowerCase()));
+    if (freeDefault) return freeDefault;
+    // Generate distinct vibrant colors via golden angle for 7+ players
+    const hue = Math.round((room.players.length * 137.508) % 360);
+    return hslToHex(hue, 78, 56);
   }
 
   function addLog(text, type = "system", sender = null) {
@@ -1007,10 +1018,6 @@ export function createGameEngine({
         reply({ ok: false, error: "La partie a déjà commencé." });
         return;
       }
-      if (room.players.length >= 6) {
-        reply({ ok: false, error: "Ce salon est complet (6 joueurs max)." });
-        return;
-      }
 
       const playerName = sanitizeText(payload.playerName, 20) || `Joueur ${room.players.length + 1}`;
       const color = isValidHexColor(payload.playerColor) ? payload.playerColor : nextAvailableColor();
@@ -1072,7 +1079,7 @@ export function createGameEngine({
     }
 
     if (event === "add_bot") {
-      if (!isHost(peerId) || room.phase !== "LOBBY" || room.players.length >= 6) return;
+      if (!isHost(peerId) || room.phase !== "LOBBY") return;
       const usedNames = new Set(room.players.map((p) => p.name));
       const botName = BOT_NAMES.find((n) => !usedNames.has(`Bot ${n}`)) || `Bot ${room.players.length + 1}`;
       room.players.push({
@@ -1092,7 +1099,7 @@ export function createGameEngine({
     }
 
     if (event === "add_local_bot") {
-      if (!isHost(peerId) || room.phase !== "LOBBY" || room.players.length >= 6) return;
+      if (!isHost(peerId) || room.phase !== "LOBBY") return;
       const usedNames = new Set(room.players.map((p) => p.name));
       const botName = BOT_NAMES.find((n) => !usedNames.has(`Bot ${n}`)) || `Bot ${room.players.length + 1}`;
       room.players.push({

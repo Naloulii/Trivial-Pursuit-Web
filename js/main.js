@@ -682,7 +682,7 @@ function renderLobbyRoom() {
   // Add buttons
   const addWrap = document.getElementById("lobby-add-actions");
   addWrap.innerHTML = "";
-  if (host && roomState.players.length < 6) {
+  if (host) {
     if (isLocal) {
       const addHuman = document.createElement("button");
       addHuman.type = "button";

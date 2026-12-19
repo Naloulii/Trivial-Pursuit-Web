@@ -1350,10 +1350,28 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
         let ox = 0;
         let oz = 0;
         if (count > 1) {
-          const spread = nodeId === "center" ? Math.min(1.68, 0.95 + count * 0.12) : 0.62;
-          const off = polarXZ(spread, (idx / count) * 360 - 90);
-          ox = off.x;
-          oz = off.z;
+          if (nodeId === "center") {
+            // Arrange in concentric rings so 7+ players never overlap
+            const ringCap = 6;
+            const ringIdx = Math.floor(idx / ringCap);
+            const posInRing = idx % ringCap;
+            const itemsInRing = Math.min(ringCap, count - ringIdx * ringCap);
+            const spread = ringIdx === 0
+              ? Math.min(1.65, 0.95 + Math.min(count, ringCap) * 0.12)
+              : Math.min(2.55, 1.85 + ringIdx * 0.65);
+            const off = polarXZ(spread, (posInRing / itemsInRing) * 360 - 90 + ringIdx * 30);
+            ox = off.x;
+            oz = off.z;
+          } else {
+            const ringCap = 6;
+            const ringIdx = Math.floor(idx / ringCap);
+            const posInRing = idx % ringCap;
+            const itemsInRing = Math.min(ringCap, count - ringIdx * ringCap);
+            const spread = 0.58 + ringIdx * 0.42;
+            const off = polarXZ(spread, (posInRing / itemsInRing) * 360 - 90 + ringIdx * 30);
+            ox = off.x;
+            oz = off.z;
+          }
         }
         result.set(p.id, new THREE.Vector3(node.x + ox, y, node.z + oz));
       });

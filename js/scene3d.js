@@ -197,9 +197,10 @@ function createInnerBoardTexture(themeKey, categoriesList) {
     ctx.restore();
   }
 
-  function drawDuotoneMotif(catIndex, x, y, r, lightCol) {
+  function drawDuotoneMotif(catIndex, x, y, r, lightCol, rotation = 0) {
     ctx.save();
     ctx.translate(x, y);
+    if (rotation) ctx.rotate(rotation);
     ctx.strokeStyle = lightCol;
     ctx.fillStyle = lightCol;
     ctx.lineCap = "round";
@@ -379,17 +380,17 @@ function createInnerBoardTexture(themeKey, categoriesList) {
     ctx.fillStyle = sheen;
     ctx.fillRect(-R, -R, size, size);
 
-    // Duotone illustration watermark inside wedge
+    // Duotone illustration watermark inside wedge (oriented toward the center)
     drawDuotoneMotif(
       s,
       Math.cos(centerRad) * worldToPx(6.7),
       Math.sin(centerRad) * worldToPx(6.7),
       worldToPx(1.85),
-      motifCol
+      motifCol,
+      centerRad + Math.PI / 2
     );
 
-    // Curved category name right on its color!
-    const flipBottom = centerDeg > 0 && centerDeg < 180;
+    // Curved category name right on its color (always oriented toward the center)
     const catName = cat.name || DEFAULT_CATEGORIES[s].name;
     const fontSize = catName.length > 14 ? 22 : catName.length > 10 ? 25 : 28;
     drawArcText(
@@ -399,7 +400,7 @@ function createInnerBoardTexture(themeKey, categoriesList) {
       0.56,
       fontSize,
       labelCol,
-      flipBottom
+      false
     );
 
     ctx.restore();

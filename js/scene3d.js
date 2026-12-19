@@ -139,6 +139,314 @@ function createTableTextures(themeKey) {
   return { map, bumpMap };
 }
 
+// Rich ornamental artwork inside the 6 blank inner pie sectors
+function createInnerBoardTexture(themeKey) {
+  const size = 1024;
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size / 2; // maps to world r = 10.72
+  const worldToPx = (wr) => (wr / 10.72) * R;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  const pal = themeKey === "casino"
+    ? {
+        bgIn: "#365030",
+        bgOut: "#263B22",
+        gold: "#F3C6A5",
+        goldSoft: "rgba(243, 198, 165, 0.38)",
+        accent: "rgba(255, 255, 255, 0.22)",
+        ray: "rgba(243, 198, 165, 0.08)",
+        text: "#F3C6A5",
+        medallionFill: "rgba(255, 255, 255, 0.06)"
+      }
+    : themeKey === "wood"
+      ? {
+          bgIn: "#FBF4EC",
+          bgOut: "#EAD7C3",
+          gold: "#B8804A",
+          goldSoft: "rgba(184, 128, 74, 0.4)",
+          accent: "rgba(255, 122, 89, 0.28)",
+          ray: "rgba(184, 128, 74, 0.085)",
+          text: "#7B4F28",
+          medallionFill: "rgba(184, 128, 74, 0.08)"
+        }
+      : {
+          bgIn: "#FFFFFF",
+          bgOut: "#DCE8F6",
+          gold: "#C89B3C",
+          goldSoft: "rgba(135, 183, 232, 0.45)",
+          accent: "rgba(255, 122, 89, 0.32)",
+          ray: "rgba(135, 183, 232, 0.13)",
+          text: "#3B5534",
+          medallionFill: "rgba(135, 183, 232, 0.12)"
+        };
+
+  // Radial shaded background
+  const bg = ctx.createRadialGradient(cx, cy, worldToPx(2.4), cx, cy, R);
+  bg.addColorStop(0, pal.bgIn);
+  bg.addColorStop(0.68, pal.bgIn);
+  bg.addColorStop(1, pal.bgOut);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle guilloché sunburst rays radiating from the center
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? pal.ray : "rgba(255,255,255,0.03)";
+    ctx.lineWidth = i % 6 === 0 ? 3 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * worldToPx(3.0), Math.sin(a) * worldToPx(3.0));
+    ctx.lineTo(Math.cos(a) * worldToPx(10.5), Math.sin(a) * worldToPx(10.5));
+    ctx.stroke();
+  }
+
+  // Concentric decorative rings + compass graduation ticks
+  for (const [wr, lw, dash, col] of [
+    [3.35, 2.5, [], pal.gold],
+    [4.45, 1.5, [6, 8], pal.goldSoft],
+    [6.95, 2.2, [], pal.goldSoft],
+    [9.45, 2, [4, 7], pal.goldSoft],
+    [10.22, 2.8, [], pal.gold]
+  ]) {
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.arc(0, 0, worldToPx(wr), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Delicate outer tick marks around r = 10.22
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2;
+    const inner = i % 5 === 0 ? 9.88 : 10.04;
+    ctx.strokeStyle = i % 5 === 0 ? pal.gold : pal.goldSoft;
+    ctx.lineWidth = i % 5 === 0 ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * worldToPx(inner), Math.sin(a) * worldToPx(inner));
+    ctx.lineTo(Math.cos(a) * worldToPx(10.22), Math.sin(a) * worldToPx(10.22));
+    ctx.stroke();
+  }
+
+  // Helper: draw curved arc text
+  function drawArcText(text, radiusPx, centerAngle, spreadRad, font, color, flipBottom = false) {
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const chars = Array.from(text);
+    const step = chars.length > 1 ? spreadRad / (chars.length - 1) : 0;
+    chars.forEach((ch, idx) => {
+      const a = flipBottom
+        ? centerAngle + spreadRad / 2 - idx * step
+        : centerAngle - spreadRad / 2 + idx * step;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.translate(radiusPx, 0);
+      ctx.rotate(flipBottom ? -Math.PI / 2 : Math.PI / 2);
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  // Helper: draw ornate 8-point compass rose / rosette medallion
+  function drawCompassRose(x, y, radiusPx) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer scalloped frame
+    ctx.fillStyle = pal.medallionFill;
+    ctx.strokeStyle = pal.gold;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = pal.goldSoft;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusPx * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Small dots around perimeter
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0 ? pal.gold : pal.accent;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * radiusPx * 0.92, Math.sin(a) * radiusPx * 0.92, i % 2 === 0 ? 3.2 : 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4 minor diagonal points
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillStyle = pal.goldSoft;
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -radiusPx * 0.62);
+      ctx.lineTo(radiusPx * 0.14, 0);
+      ctx.lineTo(0, radiusPx * 0.62);
+      ctx.lineTo(-radiusPx * 0.14, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4 major cardinal points (two-tone bevel look)
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.save();
+      ctx.rotate(a);
+      // Left bright half
+      ctx.fillStyle = pal.gold;
+      ctx.beginPath();
+      ctx.moveTo(0, -radiusPx * 0.82);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-radiusPx * 0.18, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Right tinted half
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath();
+      ctx.moveTo(0, -radiusPx * 0.82);
+      ctx.lineTo(radiusPx * 0.18, 0);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Center jewel
+    ctx.fillStyle = pal.bgIn;
+    ctx.strokeStyle = pal.gold;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusPx * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath();
+    ctx.arc(0, 0, radiusPx * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Helper: draw 4-point sparkle diamond
+  function drawDiamondStar(x, y, r, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, r);
+    ctx.quadraticCurveTo(0, 0, -r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw the 6 blank inner pie slice frames & alternating motifs
+  for (let s = 0; s < 6; s++) {
+    const centerDeg = s * 60 - 60;
+    const centerRad = degToRad(centerDeg);
+    const halfSpan = degToRad(19.5); // safely inset away from spokes!
+    const innerR = worldToPx(4.25);
+    const outerR = worldToPx(9.65);
+
+    // Double arched slice frame
+    for (const [inset, lw, col] of [
+      [0, 2.6, pal.gold],
+      [10, 1.3, pal.goldSoft]
+    ]) {
+      const a0 = centerRad - halfSpan + inset * 0.0022;
+      const a1 = centerRad + halfSpan - inset * 0.0022;
+      const rIn = innerR + inset;
+      const rOut = outerR - inset;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, rOut, a0, a1);
+      ctx.arc(0, 0, rIn, a1, a0, true);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    // Small corner dots inside each frame
+    for (const rCorner of [innerR + 18, outerR - 18]) {
+      for (const aOff of [-halfSpan + 0.065, halfSpan - 0.065]) {
+        const ax = Math.cos(centerRad + aOff) * rCorner;
+        const ay = Math.sin(centerRad + aOff) * rCorner;
+        ctx.fillStyle = pal.gold;
+        ctx.beginPath();
+        ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    const midR = worldToPx(6.95);
+    const mx = Math.cos(centerRad) * midR;
+    const my = Math.sin(centerRad) * midR;
+
+    if (s % 2 === 0) {
+      // Ornamental crest + curved TRIVIAL PURSUIT lettering
+      const flipBottom = centerDeg > 0 && centerDeg < 180;
+      drawArcText(
+        "TRIVIAL PURSUIT",
+        worldToPx(8.35),
+        centerRad,
+        0.52,
+        "800 22px Inter, Georgia, serif",
+        pal.text,
+        flipBottom
+      );
+      drawCompassRose(mx, my, worldToPx(1.18));
+      drawDiamondStar(Math.cos(centerRad) * worldToPx(5.12), Math.sin(centerRad) * worldToPx(5.12), 14, pal.gold);
+      drawDiamondStar(Math.cos(centerRad - 0.14) * worldToPx(5.26), Math.sin(centerRad - 0.14) * worldToPx(5.26), 8, pal.accent);
+      drawDiamondStar(Math.cos(centerRad + 0.14) * worldToPx(5.26), Math.sin(centerRad + 0.14) * worldToPx(5.26), 8, pal.accent);
+    } else {
+      // Large ornate rosette medallion + flanking sparkles
+      drawCompassRose(mx, my, worldToPx(1.62));
+      drawDiamondStar(Math.cos(centerRad) * worldToPx(4.86), Math.sin(centerRad) * worldToPx(4.86), 11, pal.gold);
+      drawDiamondStar(Math.cos(centerRad) * worldToPx(9.05), Math.sin(centerRad) * worldToPx(9.05), 11, pal.gold);
+      drawArcText(
+        "EDITION CLASSIQUE",
+        worldToPx(8.98),
+        centerRad,
+        0.38,
+        "700 13px Inter, sans-serif",
+        pal.gold,
+        centerDeg > 0 && centerDeg < 180
+      );
+    }
+  }
+
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 function createRollAgainTexture() {
   const size = 256;
   const canvas = document.createElement("canvas");
@@ -565,9 +873,30 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   innerPlate.receiveShadow = true;
   boardGroup.add(innerPlate);
 
+  // Ornamental high-res inner board disc (sits cleanly flush on top of innerPlate)
+  const initialInnerTex = createInnerBoardTexture("sky");
+  const innerArtMat = new THREE.MeshStandardMaterial({
+    map: initialInnerTex,
+    roughness: 0.48,
+    metalness: 0.1
+  });
+  const innerArtDisc = new THREE.Mesh(new THREE.CircleGeometry(10.72, 96), innerArtMat);
+  innerArtDisc.rotation.x = -Math.PI / 2;
+  innerArtDisc.position.y = 0.415;
+  innerArtDisc.receiveShadow = true;
+  boardGroup.add(innerArtDisc);
+
   const goldMat = new THREE.MeshStandardMaterial({ color: "#eab308", roughness: 0.22, metalness: 0.9 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.18, metalness: 0.92 });
   const steelMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.22, metalness: 0.88 });
+
+  // Thin 3D metallic gold inlay rings catching specular light across the inner plate
+  for (const inlayR of [6.95, 10.52]) {
+    const inlay = new THREE.Mesh(new THREE.TorusGeometry(inlayR, 0.032, 10, 96), goldMat);
+    inlay.rotation.x = Math.PI / 2;
+    inlay.position.y = 0.422;
+    boardGroup.add(inlay);
+  }
 
   const trimTorus = new THREE.Mesh(new THREE.TorusGeometry(14.28, 0.18, 16, 96), goldMat);
   trimTorus.rotation.x = Math.PI / 2;
@@ -1118,6 +1447,11 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     tableMat.map = newTex.map;
     tableMat.bumpMap = newTex.bumpMap;
     tableMat.needsUpdate = true;
+
+    const newInnerTex = createInnerBoardTexture(key);
+    if (innerArtMat.map) innerArtMat.map.dispose();
+    innerArtMat.map = newInnerTex;
+    innerArtMat.needsUpdate = true;
   }
 
   function setAutoCamera(enabled) {

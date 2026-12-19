@@ -1,4 +1,4 @@
-// Procedural Web Audio API Engine: SFX + Theme-Reactive Ambience + Adaptive Music.
+// Procedural Web Audio API Engine: SFX + Adaptive Music.
 // Zero external audio files required, 100% browser-native & autoplay-safe.
 
 const STORAGE_KEY = "tp3d_audio_v1";
@@ -6,10 +6,8 @@ const STORAGE_KEY = "tp3d_audio_v1";
 function loadPrefs() {
   const defaults = {
     music: true,
-    ambient: true,
     sfx: true,
     musicVol: 0.3,
-    ambientVol: 0.28,
     sfxVol: 0.65
   };
   try {
@@ -18,10 +16,8 @@ function loadPrefs() {
     const p = JSON.parse(raw);
     return {
       music: p.music !== undefined ? Boolean(p.music) : defaults.music,
-      ambient: p.ambient !== undefined ? Boolean(p.ambient) : defaults.ambient,
       sfx: p.sfx !== undefined ? Boolean(p.sfx) : defaults.sfx,
       musicVol: typeof p.musicVol === "number" ? Math.max(0, Math.min(1, p.musicVol)) : defaults.musicVol,
-      ambientVol: typeof p.ambientVol === "number" ? Math.max(0, Math.min(1, p.ambientVol)) : defaults.ambientVol,
       sfxVol: typeof p.sfxVol === "number" ? Math.max(0, Math.min(1, p.sfxVol)) : defaults.sfxVol
     };
   } catch {
@@ -45,18 +41,12 @@ export function createAudioEngine() {
   const prefs = loadPrefs();
   let ctx = null;
   let unlocked = false;
-  let currentTheme = "sky";
   let isDuelMode = false;
 
   // Gain buses
   let masterGain = null;
   let musicGain = null;
-  let ambientGain = null;
   let sfxGain = null;
-
-  // Active ambience handles
-  let ambientCleanup = null;
-  let ambientTimer = null;
 
   // Music sequencer handles
   let musicTimer = null;
@@ -73,11 +63,9 @@ export function createAudioEngine() {
     masterGain.connect(ctx.destination);
 
     musicGain = ctx.createGain();
-    ambientGain = ctx.createGain();
     sfxGain = ctx.createGain();
 
     musicGain.connect(masterGain);
-    ambientGain.connect(masterGain);
     sfxGain.connect(masterGain);
 
     applyGains();
@@ -88,7 +76,6 @@ export function createAudioEngine() {
     if (!ctx) return;
     const now = ctx.currentTime;
     musicGain.gain.setTargetAtTime(prefs.music ? prefs.musicVol : 0, now, 0.08);
-    ambientGain.gain.setTargetAtTime(prefs.ambient ? prefs.ambientVol : 0, now, 0.12);
     sfxGain.gain.setTargetAtTime(prefs.sfx ? prefs.sfxVol : 0, now, 0.04);
   }
 
@@ -185,105 +172,6 @@ export function createAudioEngine() {
   }
 
   // ============================================================
-  // Theme-Reactive Ambient Soundscapes
-  // ============================================================
-  function stopAmbience() {
-    if (ambientTimer) {
-      clearInterval(ambientTimer);
-      ambientTimer = null;
-    }
-    if (ambientCleanup) {
-      ambientCleanup();
-      ambientCleanup = null;
-    }
-  }
-
-  function startAmbience() {
-    if (!ctx || !unlocked) return;
-    stopAmbience();
-
-    const noiseSrc = ctx.createBufferSource();
-    noiseSrc.buffer = createNoiseBuffer(5, "pink");
-    noiseSrc.loop = true;
-
-    const filter = ctx.createBiquadFilter();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const layerGain = ctx.createGain();
-
-    if (currentTheme === "wood") {
-      // Cozy warm fireplace rumble + gentle wood crackles
-      filter.type = "lowpass";
-      filter.frequency.value = 340;
-      filter.Q.value = 0.8;
-      lfo.frequency.value = 0.14;
-      lfoGain.gain.value = 95;
-      layerGain.gain.value = 0.34;
-
-      ambientTimer = setInterval(() => {
-        if (!prefs.ambient || ctx.state !== "running") return;
-        if (Math.random() < 0.52) {
-          playNoiseBurst({
-            duration: 0.035 + Math.random() * 0.03,
-            gain: 0.045 + Math.random() * 0.04,
-            filterType: "highpass",
-            freq: 2200 + Math.random() * 2000,
-            q: 2.2,
-            bus: ambientGain
-          });
-        }
-      }, 420);
-    } else if (currentTheme === "casino") {
-      // Warm soft lounge murmur + occasional distant glass chime
-      filter.type = "bandpass";
-      filter.frequency.value = 520;
-      filter.Q.value = 0.7;
-      lfo.frequency.value = 0.09;
-      lfoGain.gain.value = 120;
-      layerGain.gain.value = 0.28;
-
-      ambientTimer = setInterval(() => {
-        if (!prefs.ambient || ctx.state !== "running") return;
-        if (Math.random() < 0.28) {
-          const chimeFreq = midiToFreq([76, 79, 83, 86, 88][Math.floor(Math.random() * 5)]);
-          playTone(chimeFreq, { type: "sine", duration: 1.4, gain: 0.025, attack: 0.03, bus: ambientGain });
-        }
-      }, 2400);
-    } else {
-      // Sky Liquid Glass: soft airy breeze + rare crystalline shimmer
-      filter.type = "bandpass";
-      filter.frequency.value = 680;
-      filter.Q.value = 0.9;
-      lfo.frequency.value = 0.11;
-      lfoGain.gain.value = 260;
-      layerGain.gain.value = 0.24;
-
-      ambientTimer = setInterval(() => {
-        if (!prefs.ambient || ctx.state !== "running") return;
-        if (Math.random() < 0.25) {
-          const note = [72, 76, 79, 84, 86][Math.floor(Math.random() * 5)];
-          playTone(midiToFreq(note), { type: "triangle", duration: 1.8, gain: 0.018, attack: 0.12, bus: ambientGain });
-        }
-      }, 2800);
-    }
-
-    lfo.connect(lfoGain);
-    lfoGain.connect(filter.frequency);
-    noiseSrc.connect(filter);
-    filter.connect(layerGain);
-    layerGain.connect(ambientGain);
-
-    noiseSrc.start();
-    lfo.start();
-
-    ambientCleanup = () => {
-      try { noiseSrc.stop(); } catch { /* ignore */ }
-      try { lfo.stop(); } catch { /* ignore */ }
-      try { noiseSrc.disconnect(); filter.disconnect(); layerGain.disconnect(); } catch { /* ignore */ }
-    };
-  }
-
-  // ============================================================
   // Adaptive Background Music Sequencer (Lounge vs Duel)
   // ============================================================
   const LOUNGE_CHORDS = [
@@ -372,7 +260,6 @@ export function createAudioEngine() {
     }
     if (!unlocked) {
       unlocked = true;
-      startAmbience();
       restartMusicLoop();
     }
   }
@@ -382,30 +269,20 @@ export function createAudioEngine() {
       prefs[key] = value;
       savePrefs(prefs);
       applyGains();
-      if (key === "ambient" && value && unlocked) startAmbience();
     }
   }
 
   function toggleAllMute() {
-    const anyOn = prefs.music || prefs.ambient || prefs.sfx;
+    const anyOn = prefs.music || prefs.sfx;
     prefs.music = !anyOn;
-    prefs.ambient = !anyOn;
     prefs.sfx = !anyOn;
     savePrefs(prefs);
     applyGains();
-    if (!anyOn && unlocked) startAmbience();
     return !anyOn;
   }
 
   function isAnyEnabled() {
-    return prefs.music || prefs.ambient || prefs.sfx;
-  }
-
-  function setTheme(themeKey) {
-    const next = ["sky", "wood", "casino"].includes(themeKey) ? themeKey : "sky";
-    if (next === currentTheme) return;
-    currentTheme = next;
-    if (unlocked) startAmbience();
+    return prefs.music || prefs.sfx;
   }
 
   function setDuelMode(active) {
@@ -527,7 +404,6 @@ export function createAudioEngine() {
     setPref,
     toggleAllMute,
     isAnyEnabled,
-    setTheme,
     setDuelMode,
     playClick,
     playDiceRoll,

@@ -13,14 +13,14 @@ const SESSION_KEY = "tp3d_session";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // ============================================================
-// Audio Engine (SFX + Ambience + Adaptive Music)
+// Audio Engine (SFX + Adaptive Music)
 // ============================================================
 
 const audio = createAudioEngine();
 
 function syncAudioUI() {
   const p = audio.getPrefs();
-  const anyOn = p.music || p.ambient || p.sfx;
+  const anyOn = p.music || p.sfx;
   const icon = anyOn ? "🔊" : "🔇";
   const bLobby = document.getElementById("btn-lobby-audio");
   const bHud = document.getElementById("btn-hud-audio");
@@ -28,18 +28,14 @@ function syncAudioUI() {
   if (bHud) bHud.textContent = icon;
 
   const mToggle = document.getElementById("audio-music-toggle");
-  const aToggle = document.getElementById("audio-ambient-toggle");
   const sToggle = document.getElementById("audio-sfx-toggle");
   const mVol = document.getElementById("audio-music-vol");
-  const aVol = document.getElementById("audio-ambient-vol");
   const sVol = document.getElementById("audio-sfx-vol");
   const muteAllBtn = document.getElementById("btn-audio-mute-all");
 
   if (mToggle) mToggle.checked = p.music;
-  if (aToggle) aToggle.checked = p.ambient;
   if (sToggle) sToggle.checked = p.sfx;
   if (mVol) mVol.value = String(Math.round(p.musicVol * 100));
-  if (aVol) aVol.value = String(Math.round(p.ambientVol * 100));
   if (sVol) sVol.value = String(Math.round(p.sfxVol * 100));
   if (muteAllBtn) muteAllBtn.textContent = anyOn ? "Tout couper" : "Tout activer";
 }
@@ -401,7 +397,6 @@ document.querySelectorAll("#lobby-audience-switch .aud-btn").forEach((btn) => {
 // Table ambiance preview cards (lobby + HUD)
 function applyTableTheme(themeKey) {
   scene3d.setTableTheme(themeKey);
-  audio.setTheme(themeKey);
   document.querySelectorAll("#lobby-ambiance-btns .amb-preview-card").forEach((b) => {
     const isAct = b.dataset.theme === themeKey;
     b.classList.toggle("active", isAct);
@@ -735,19 +730,12 @@ document.getElementById("audio-music-toggle").addEventListener("change", (e) => 
   audio.setPref("music", e.target.checked);
   syncAudioUI();
 });
-document.getElementById("audio-ambient-toggle").addEventListener("change", (e) => {
-  audio.setPref("ambient", e.target.checked);
-  syncAudioUI();
-});
 document.getElementById("audio-sfx-toggle").addEventListener("change", (e) => {
   audio.setPref("sfx", e.target.checked);
   syncAudioUI();
 });
 document.getElementById("audio-music-vol").addEventListener("input", (e) => {
   audio.setPref("musicVol", Number(e.target.value) / 100);
-});
-document.getElementById("audio-ambient-vol").addEventListener("input", (e) => {
-  audio.setPref("ambientVol", Number(e.target.value) / 100);
 });
 document.getElementById("audio-sfx-vol").addEventListener("input", (e) => {
   audio.setPref("sfxVol", Number(e.target.value) / 100);

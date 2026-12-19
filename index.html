@@ -443,7 +443,7 @@
   <div id="audio-modal" class="modal-backdrop">
     <div class="modal modal-compact glass-surface">
       <div class="modal-header">
-        <h2>Audio &amp; Ambiance</h2>
+        <h2>Réglages audio</h2>
         <button type="button" class="icon-btn" id="btn-close-audio" aria-label="Fermer">✕</button>
       </div>
       <div class="audio-controls-list">
@@ -453,13 +453,6 @@
             <input type="checkbox" id="audio-music-toggle" class="glass-switch" checked />
           </div>
           <input type="range" id="audio-music-vol" min="0" max="100" value="30" class="glass-slider" />
-        </div>
-        <div class="audio-row">
-          <div class="audio-row-head">
-            <label for="audio-ambient-toggle">Bruit d'ambiance</label>
-            <input type="checkbox" id="audio-ambient-toggle" class="glass-switch" checked />
-          </div>
-          <input type="range" id="audio-ambient-vol" min="0" max="100" value="28" class="glass-slider" />
         </div>
         <div class="audio-row">
           <div class="audio-row-head">
@@ -510,6 +503,6 @@
   <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
-  <script type="module" src="./js/main.js?v=12"></script>
+  <script type="module" src="./js/main.js?v=13"></script>
 </body>
 </html>

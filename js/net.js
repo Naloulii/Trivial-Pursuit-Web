@@ -92,6 +92,7 @@ export function createNetClient() {
       hostPeerId: "host",
       hostName: payload.playerName,
       hostColor: payload.playerColor,
+      hostAudience: payload.audience || "adult",
       onBroadcast: broadcastToAll
     });
     cb?.({
@@ -140,6 +141,7 @@ export function createNetClient() {
         hostPeerId: "host",
         hostName: payload.playerName,
         hostColor: payload.playerColor,
+        hostAudience: payload.audience || "adult",
         onBroadcast: broadcastToAll
       });
 
@@ -247,6 +249,7 @@ export function createNetClient() {
             code,
             playerName: payload.playerName,
             playerColor: payload.playerColor,
+            audience: payload.audience || "adult",
             token: payload.token || null
           },
           reqId

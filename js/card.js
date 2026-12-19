@@ -1,6 +1,7 @@
 import { getContrastTextColor } from "../shared/board.js";
 
 const LETTERS = ["A", "B", "C", "D"];
+const RING_CIRCUMFERENCE = 2 * Math.PI * 16; // r = 16 -> ~100.53
 
 export function createCardController({
   onSubmitAnswer,
@@ -9,12 +10,16 @@ export function createCardController({
 }) {
   const modal = document.getElementById("card-modal");
   const cardEl = document.getElementById("trivia-card");
+  const frontEl = document.getElementById("card-front");
+  const foilEl = document.getElementById("card-foil");
   const headerEl = document.getElementById("card-header");
   const catNameEl = document.getElementById("card-cat-name");
   const badgeEl = document.getElementById("card-special-badge");
+  const audBadgeEl = document.getElementById("card-aud-badge");
   const playerChipEl = document.getElementById("card-player-chip");
-  const timerWrap = document.getElementById("card-timer-wrap");
-  const timerBar = document.getElementById("card-timer-bar");
+  const ringTimerWrap = document.getElementById("card-ring-timer");
+  const ringFg = document.getElementById("card-rt-fg");
+  const ringText = document.getElementById("card-rt-text");
   const questionEl = document.getElementById("card-question");
   const choicesEl = document.getElementById("card-choices");
   const oralEl = document.getElementById("card-oral");
@@ -30,15 +35,11 @@ export function createCardController({
   let timerInterval = null;
   let hasSubmitted = false;
 
-  btnOralReveal.addEventListener("click", () => {
-    if (typeof onOralReveal === "function") onOralReveal();
-  });
-  document.getElementById("btn-oral-right").addEventListener("click", () => {
-    if (typeof onOralResolve === "function") onOralResolve(true);
-  });
-  document.getElementById("btn-oral-wrong").addEventListener("click", () => {
-    if (typeof onOralResolve === "function") onOralResolve(false);
-  });
+  ringFg.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+
+  btnOralReveal.addEventListener("click", () => onOralReveal?.());
+  document.getElementById("btn-oral-right").addEventListener("click", () => onOralResolve?.(true));
+  document.getElementById("btn-oral-wrong").addEventListener("click", () => onOralResolve?.(false));
 
   function stopTimer() {
     if (timerInterval) {
@@ -47,22 +48,24 @@ export function createCardController({
     }
   }
 
+  // #18: Circular SVG countdown timer
   function startTimer(deadline, durationSeconds) {
     stopTimer();
     if (!deadline || !durationSeconds) {
-      timerWrap.classList.add("hidden");
+      ringTimerWrap.classList.add("hidden");
       return;
     }
-    timerWrap.classList.remove("hidden");
+    ringTimerWrap.classList.remove("hidden");
     const totalMs = durationSeconds * 1000;
 
     const tick = () => {
       const remaining = Math.max(0, deadline - Date.now());
-      const pct = Math.max(0, Math.min(100, (remaining / totalMs) * 100));
-      timerBar.style.width = `${pct.toFixed(1)}%`;
-      if (remaining <= 0) {
-        stopTimer();
-      }
+      const frac = Math.max(0, Math.min(1, remaining / totalMs));
+      ringFg.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - frac)}`;
+      const secs = Math.ceil(remaining / 1000);
+      ringText.textContent = String(secs);
+      ringTimerWrap.classList.toggle("urgent", secs <= 5 && secs > 0);
+      if (remaining <= 0) stopTimer();
     };
     tick();
     timerInterval = setInterval(tick, 100);
@@ -73,6 +76,7 @@ export function createCardController({
     activeCardId = null;
     hasSubmitted = false;
     cardEl.classList.remove("flipped");
+    frontEl.classList.remove("shake", "glow-ok");
     modal.classList.remove("open");
   }
 
@@ -93,11 +97,18 @@ export function createCardController({
     playerChipEl.style.color = fg === "#0f172a" ? "#0f172a" : "#ffffff";
     playerChipEl.style.background = fg === "#0f172a" ? "rgba(15, 23, 42, 0.14)" : "rgba(0, 0, 0, 0.28)";
 
+    const isKid = card.audience === "kid";
+    audBadgeEl.textContent = isKid ? "Enfant" : "Adulte";
+    audBadgeEl.className = `aud-badge ${isKid ? "kid" : "adult"}`;
+
+    // #16: Holographic foil sheen on HQ Camembert & Finale cards
+    foilEl.classList.toggle("active", Boolean(card.isHQ || card.isFinal));
+
     if (card.isFinal) {
-      badgeEl.textContent = "🏆 QUESTION FINALE";
+      badgeEl.textContent = "🏆 FINALE";
       badgeEl.classList.remove("hidden");
     } else if (card.isHQ) {
-      badgeEl.textContent = "★ CASE CAMEMBERT";
+      badgeEl.textContent = "★ CAMEMBERT";
       badgeEl.classList.remove("hidden");
     } else if (card.isCenter) {
       badgeEl.textContent = "CENTRE";
@@ -111,6 +122,7 @@ export function createCardController({
     if (isNewCard) {
       activeCardId = card.id;
       hasSubmitted = false;
+      frontEl.classList.remove("shake", "glow-ok");
       feedbackEl.classList.add("hidden");
       feedbackEl.classList.remove("ok", "ko");
 
@@ -128,15 +140,12 @@ export function createCardController({
 
     if (card.answerMode === "oral") {
       stopTimer();
-      timerWrap.classList.add("hidden");
+      ringTimerWrap.classList.add("hidden");
       choicesEl.classList.add("hidden");
       oralEl.classList.remove("hidden");
 
       if (card.revealed) {
-        const answerText = card.choices && card.correctIndex !== null
-          ? card.choices[card.correctIndex]
-          : "";
-        oralAnswerText.textContent = answerText;
+        oralAnswerText.textContent = card.choices && card.correctIndex !== null ? card.choices[card.correctIndex] : "";
         oralAnswerBox.classList.remove("hidden");
         btnOralReveal.classList.add("hidden");
         oralValidateRow.classList.toggle("hidden", !(canAnswer || isHost));
@@ -148,15 +157,13 @@ export function createCardController({
       return;
     }
 
-    // QCM mode
     oralEl.classList.add("hidden");
     choicesEl.classList.remove("hidden");
 
-    if (!card.revealed) {
-      startTimer(card.deadline, card.durationSeconds);
-    } else {
+    if (!card.revealed) startTimer(card.deadline, card.durationSeconds);
+    else {
       stopTimer();
-      timerWrap.classList.add("hidden");
+      ringTimerWrap.classList.add("hidden");
     }
 
     choicesEl.innerHTML = "";
@@ -167,11 +174,8 @@ export function createCardController({
       btn.disabled = !canAnswer || card.revealed || hasSubmitted;
 
       if (card.revealed) {
-        if (idx === card.correctIndex) {
-          btn.classList.add("correct");
-        } else if (idx === card.chosenIndex && idx !== card.correctIndex) {
-          btn.classList.add("wrong");
-        }
+        if (idx === card.correctIndex) btn.classList.add("correct");
+        else if (idx === card.chosenIndex && idx !== card.correctIndex) btn.classList.add("wrong");
       }
 
       const letter = document.createElement("span");
@@ -185,29 +189,31 @@ export function createCardController({
       btn.addEventListener("click", () => {
         if (hasSubmitted || !canAnswer || card.revealed) return;
         hasSubmitted = true;
-        // Optimistically lock buttons
         choicesEl.querySelectorAll("button").forEach((b) => (b.disabled = true));
-        if (typeof onSubmitAnswer === "function") onSubmitAnswer(idx);
+        onSubmitAnswer?.(idx);
       });
 
       choicesEl.appendChild(btn);
     });
   }
 
+  // #20: Shake on wrong / green glow on right
   function showResult(result) {
     stopTimer();
-    timerWrap.classList.add("hidden");
+    ringTimerWrap.classList.add("hidden");
+    frontEl.classList.remove("shake", "glow-ok");
+    void frontEl.offsetWidth;
+    frontEl.classList.add(result.correct ? "glow-ok" : "shake");
+
     feedbackEl.classList.remove("hidden", "ok", "ko");
     feedbackEl.classList.add(result.correct ? "ok" : "ko");
 
     if (result.correct) {
-      if (result.victory) {
-        feedbackHeadline.textContent = `🏆 ${result.playerName} remporte la victoire !`;
-      } else if (result.gainedWedge) {
-        feedbackHeadline.textContent = `★ Bravo ${result.playerName} ! Camembert gagné + rejouer !`;
-      } else {
-        feedbackHeadline.textContent = `✓ Bonne réponse de ${result.playerName} !`;
-      }
+      feedbackHeadline.textContent = result.victory
+        ? `🏆 ${result.playerName} remporte la victoire !`
+        : result.gainedWedge
+          ? `★ Bravo ${result.playerName} ! Camembert gagné + rejouer !`
+          : `✓ Bonne réponse de ${result.playerName} !`;
     } else if (result.timedOut) {
       feedbackHeadline.textContent = `⏱ Temps écoulé ! Tour suivant.`;
     } else {
@@ -217,9 +223,5 @@ export function createCardController({
     feedbackInfo.textContent = result.info || "";
   }
 
-  return {
-    showCard,
-    showResult,
-    hide
-  };
+  return { showCard, showResult, hide };
 }

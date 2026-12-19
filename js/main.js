@@ -1,5 +1,6 @@
 import {
   DEFAULT_CATEGORIES,
+  DEFAULT_PLAYER_COLORS,
   THEME_PRESETS,
   getContrastTextColor
 } from "../shared/board.js";
@@ -95,6 +96,42 @@ let duelTimerInterval = null;
 let duelLocalSubmitted = false;
 let lastDuelCardId = null;
 
+const DUEL_RING_CIRCUMFERENCE = 2 * Math.PI * 16;
+let selectedLobbyAudience = "adult"; // Adulte par défaut
+let lastDuelSplashKey = null;
+let duelSplashTimer = null;
+const prevPlayerWedgesMap = new Map();
+
+function audienceLabel(aud) {
+  return aud === "kid" ? "Enfant" : "Adulte";
+}
+
+function makeAudienceBadgeEl(aud) {
+  const span = document.createElement("span");
+  const isKid = aud === "kid";
+  span.className = `aud-badge ${isKid ? "kid" : "adult"}`;
+  span.textContent = isKid ? "Enfant" : "Adulte";
+  return span;
+}
+
+function audBadgeHtml(aud) {
+  const isKid = aud === "kid";
+  return `<span class="aud-badge ${isKid ? "kid" : "adult"}">${isKid ? "Enfant" : "Adulte"}</span>`;
+}
+
+function showDuelSplash(challenger, opponent, cat) {
+  const el = document.getElementById("duel-splash");
+  document.getElementById("splash-name-c").textContent = challenger?.name || "A";
+  document.getElementById("splash-name-o").textContent = opponent?.name || "B";
+  document.getElementById("splash-cat").textContent = cat?.name || "Duel";
+  el.classList.remove("hidden");
+  el.style.animation = "none";
+  void el.offsetWidth;
+  el.style.animation = "";
+  clearTimeout(duelSplashTimer);
+  duelSplashTimer = setTimeout(() => el.classList.add("hidden"), 1600);
+}
+
 function stopDuelTimer() {
   if (duelTimerInterval) {
     clearInterval(duelTimerInterval);
@@ -104,8 +141,10 @@ function stopDuelTimer() {
 
 function startDuelTimer(deadline, durationSeconds) {
   stopDuelTimer();
-  const wrap = document.getElementById("duel-timer-wrap");
-  const bar = document.getElementById("duel-timer-bar");
+  const wrap = document.getElementById("duel-ring-timer");
+  const fg = document.getElementById("duel-rt-fg");
+  const txt = document.getElementById("duel-rt-text");
+  fg.style.strokeDasharray = `${DUEL_RING_CIRCUMFERENCE}`;
   if (!deadline || !durationSeconds) {
     wrap.classList.add("hidden");
     return;
@@ -114,7 +153,11 @@ function startDuelTimer(deadline, durationSeconds) {
   const totalMs = durationSeconds * 1000;
   const tick = () => {
     const rem = Math.max(0, deadline - Date.now());
-    bar.style.width = `${Math.max(0, Math.min(100, (rem / totalMs) * 100)).toFixed(1)}%`;
+    const frac = Math.max(0, Math.min(1, rem / totalMs));
+    fg.style.strokeDashoffset = `${DUEL_RING_CIRCUMFERENCE * (1 - frac)}`;
+    const secs = Math.ceil(rem / 1000);
+    txt.textContent = String(secs);
+    wrap.classList.toggle("urgent", secs <= 5 && secs > 0);
     if (rem <= 0) stopDuelTimer();
   };
   tick();
@@ -248,6 +291,62 @@ if (urlRoom) {
   document.getElementById("input-room-code").value = urlRoom.toUpperCase().slice(0, 6);
 }
 
+// Quick color swatches in lobby
+const swatchRow = document.getElementById("lobby-color-swatches");
+const colorPickerEl = document.getElementById("input-player-color");
+function renderLobbySwatches() {
+  swatchRow.innerHTML = "";
+  DEFAULT_PLAYER_COLORS.forEach((hex) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `swatch-btn ${colorPickerEl.value.toLowerCase() === hex.toLowerCase() ? "active" : ""}`;
+    b.style.background = hex;
+    b.title = hex;
+    b.addEventListener("click", () => {
+      colorPickerEl.value = hex;
+      renderLobbySwatches();
+    });
+    swatchRow.appendChild(b);
+  });
+}
+colorPickerEl.addEventListener("input", renderLobbySwatches);
+renderLobbySwatches();
+
+// Adulte / Enfant switch (Adulte by default)
+document.querySelectorAll("#lobby-audience-switch .aud-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedLobbyAudience = btn.dataset.aud === "kid" ? "kid" : "adult";
+    document.querySelectorAll("#lobby-audience-switch .aud-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.aud === selectedLobbyAudience);
+    });
+  });
+});
+
+// Table ambiance selectors (lobby + HUD)
+function applyTableTheme(themeKey) {
+  scene3d.setTableTheme(themeKey);
+  document.querySelectorAll("#lobby-ambiance-btns .amb-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.theme === themeKey);
+  });
+  const sel = document.getElementById("hud-theme-select");
+  if (sel) sel.value = themeKey;
+}
+document.querySelectorAll("#lobby-ambiance-btns .amb-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyTableTheme(btn.dataset.theme));
+});
+document.getElementById("hud-theme-select").addEventListener("change", (e) => {
+  applyTableTheme(e.target.value);
+});
+
+// Auto camera toggle
+let autoCamOn = true;
+document.getElementById("btn-auto-cam").addEventListener("click", (e) => {
+  autoCamOn = !autoCamOn;
+  scene3d.setAutoCamera(autoCamOn);
+  e.currentTarget.classList.toggle("active-toggle", autoCamOn);
+  e.currentTarget.textContent = autoCamOn ? "Cam auto" : "Cam libre";
+});
+
 function createRoom(mode) {
   clearLobbyError();
   const btn = document.getElementById(mode === "online" ? "btn-create-online" : "btn-create-local");
@@ -257,7 +356,7 @@ function createRoom(mode) {
 
   const playerName = document.getElementById("input-player-name").value.trim() || "Joueur 1";
   const playerColor = document.getElementById("input-player-color").value;
-  socket.emit("create_room", { playerName, playerColor, mode }, (res) => {
+  socket.emit("create_room", { playerName, playerColor, audience: selectedLobbyAudience, mode }, (res) => {
     btn.disabled = false;
     btn.textContent = prevLabel;
     if (!res || !res.ok) {
@@ -289,7 +388,7 @@ function joinRoom(code, token = null) {
 
   const playerName = document.getElementById("input-player-name").value.trim() || "Joueur";
   const playerColor = document.getElementById("input-player-color").value;
-  socket.emit("join_room", { code: cleanCode, playerName, playerColor, token }, (res) => {
+  socket.emit("join_room", { code: cleanCode, playerName, playerColor, audience: selectedLobbyAudience, token }, (res) => {
     btn.disabled = false;
     btn.textContent = prevLabel;
     if (!res || !res.ok) {
@@ -635,6 +734,22 @@ function renderLobbyRoom() {
     row.appendChild(colorInput);
     row.appendChild(nameInput);
 
+    // Adulte / Enfant badge (clickable toggle for self / local / bot)
+    const audBtn = document.createElement("button");
+    const pAud = p.audience === "kid" ? "kid" : "adult";
+    audBtn.type = "button";
+    audBtn.className = `aud-toggle-chip ${pAud}`;
+    audBtn.textContent = audienceLabel(pAud);
+    audBtn.disabled = !canEdit;
+    audBtn.title = canEdit ? "Cliquer pour basculer Adulte / Enfant" : audienceLabel(pAud);
+    audBtn.addEventListener("click", () => {
+      socket.emit("update_player", {
+        playerId: p.id,
+        audience: pAud === "kid" ? "adult" : "kid"
+      });
+    });
+    row.appendChild(audBtn);
+
     if (p.id === roomState.hostId) {
       const tag = document.createElement("span");
       tag.className = "badge-tag";
@@ -774,7 +889,16 @@ function renderHUD() {
     info.className = "hud-player-info";
     const nm = document.createElement("div");
     nm.className = "hud-player-name";
-    nm.textContent = `${p.name}${p.id === myPlayerId && roomState.mode === "online" ? " (vous)" : ""}${p.isBot ? " 🤖" : ""}`;
+    nm.style.display = "flex";
+    nm.style.alignItems = "center";
+    nm.style.gap = "5px";
+    const nmTxt = document.createElement("span");
+    nmTxt.style.overflow = "hidden";
+    nmTxt.style.textOverflow = "ellipsis";
+    nmTxt.textContent = `${p.name}${p.id === myPlayerId && roomState.mode === "online" ? " (vous)" : ""}${p.isBot ? " 🤖" : ""}`;
+    nm.appendChild(nmTxt);
+    nm.appendChild(makeAudienceBadgeEl(p.audience));
+
     const meta = document.createElement("div");
     meta.className = "hud-player-meta";
     meta.textContent = `${wedgeCount(p)} / 6 camemberts${!p.connected ? " · hors ligne" : ""}`;
@@ -783,12 +907,14 @@ function renderHUD() {
     top.appendChild(info);
     card.appendChild(top);
 
+    const prevW = prevPlayerWedgesMap.get(p.id) || [];
     const wRow = document.createElement("div");
     wRow.className = "hud-wedge-row";
     roomState.categories.forEach((cat, cIdx) => {
       const dot = document.createElement("button");
       dot.type = "button";
-      dot.className = `hud-wedge-dot ${p.wedges[cIdx] ? "owned" : ""}`;
+      const gainedNow = Boolean(p.wedges[cIdx]) && prevW.length === 6 && !prevW[cIdx];
+      dot.className = `hud-wedge-dot ${p.wedges[cIdx] ? "owned" : ""} ${gainedNow ? "pop" : ""}`;
       dot.style.setProperty("--cat-color", cat.color);
       dot.title = host
         ? `${cat.name} (cliquer pour basculer)`
@@ -799,6 +925,7 @@ function renderHUD() {
       });
       wRow.appendChild(dot);
     });
+    prevPlayerWedgesMap.set(p.id, [...p.wedges]);
     card.appendChild(wRow);
     pList.appendChild(card);
   });
@@ -927,7 +1054,7 @@ function renderOrderRollPanel() {
       row.innerHTML = `
         <span class="order-roll-rank">${s.rank}.</span>
         <span class="order-roll-dot" style="background:${s.color}"></span>
-        <span class="order-roll-name">${escapeHtml(s.name)}</span>
+        <span class="order-roll-name">${escapeHtml(s.name)} ${audBadgeHtml(roomState.players.find((x) => x.id === s.playerId)?.audience)}</span>
         <span class="order-roll-val rolled">${s.tiebreak ? `${s.roll} (+${s.tiebreak})` : s.roll}</span>
       `;
       list.appendChild(row);
@@ -946,7 +1073,7 @@ function renderOrderRollPanel() {
     row.innerHTML = `
       <span class="order-roll-rank">${isCurrent ? "▶" : isCandidate ? "•" : ""}</span>
       <span class="order-roll-dot" style="background:${p.color}"></span>
-      <span class="order-roll-name">${escapeHtml(p.name)}${p.isBot ? " 🤖" : ""}</span>
+      <span class="order-roll-name">${escapeHtml(p.name)}${p.isBot ? " 🤖" : ""} ${audBadgeHtml(p.audience)}</span>
       <span class="order-roll-val ${hasRolledThisRound ? "rolled" : ""}">${val !== undefined ? val : "—"}</span>
     `;
     list.appendChild(row);
@@ -982,7 +1109,7 @@ function renderDuelSetupModal() {
     btn.type = "button";
     btn.className = `duel-opp-btn ${opp.id === selectedDuelOpponentId ? "selected" : ""}`;
     btn.disabled = !canPick;
-    btn.innerHTML = `<span class="order-roll-dot" style="background:${opp.color}"></span><span>${escapeHtml(opp.name)}${opp.isBot ? " 🤖" : ""}</span>`;
+    btn.innerHTML = `<span class="order-roll-dot" style="background:${opp.color}"></span><span>${escapeHtml(opp.name)}${opp.isBot ? " 🤖" : ""} ${audBadgeHtml(opp.audience)}</span>`;
     btn.addEventListener("click", () => {
       selectedDuelOpponentId = opp.id;
       renderDuelSetupModal();
@@ -1043,6 +1170,7 @@ function renderDuelCardModal() {
   if (!roomState || roomState.phase !== "DUEL_CARD" || !duel || !duel.card) {
     stopDuelTimer();
     lastDuelCardId = null;
+    lastDuelSplashKey = null;
     duelLocalSubmitted = false;
     modal.classList.remove("open");
     return;
@@ -1053,16 +1181,38 @@ function renderDuelCardModal() {
   const currentFighter = duel.turn === "challenger" ? challenger : opponent;
   const cat = roomState.categories[duel.categoryIndex] || { name: "Duel", color: "#7c3aed" };
   const turnKey = `${duel.round}-${duel.turn}-${duel.card.id}`;
-  if (lastDuelCardId !== turnKey) {
+  const isNew = lastDuelCardId !== turnKey;
+  if (isNew) {
     lastDuelCardId = turnKey;
     duelLocalSubmitted = false;
   }
 
+  // #17: Duel intro splash once per new duel
+  const splashKey = `${duel.challengerId}-${duel.opponentId}-${duel.categoryIndex}`;
+  if (duel.round === 1 && duel.turn === "challenger" && !duel.revealed && lastDuelSplashKey !== splashKey) {
+    lastDuelSplashKey = splashKey;
+    showDuelSplash(challenger, opponent, cat);
+  }
+
   // Fighters bar
   document.getElementById("duel-dot-c").style.background = challenger?.color || "#fff";
-  document.getElementById("duel-name-c").textContent = challenger?.name || "A";
+  document.getElementById("duel-name-c").innerHTML = `${escapeHtml(challenger?.name || "A")} ${audBadgeHtml(challenger?.audience)}`;
   document.getElementById("duel-dot-o").style.background = opponent?.color || "#fff";
-  document.getElementById("duel-name-o").textContent = opponent?.name || "B";
+  document.getElementById("duel-name-o").innerHTML = `${escapeHtml(opponent?.name || "B")} ${audBadgeHtml(opponent?.audience)}`;
+
+  const duelAudEl = document.getElementById("duel-aud-badge");
+  const cardAud = duel.card.audience === "kid" ? "kid" : "adult";
+  duelAudEl.textContent = audienceLabel(cardAud);
+  duelAudEl.className = `aud-badge ${cardAud}`;
+
+  // #20: Shake / glow feedback on duel box
+  const duelBox = document.getElementById("duel-card-box");
+  if (duel.revealed && isNew === false) {
+    duelBox.classList.toggle("glow-ok", Boolean(duel.wasCorrect || (duel.result && duel.result.winnerRole !== "none")));
+    duelBox.classList.toggle("shake", duel.wasCorrect === false && !duel.result);
+  } else {
+    duelBox.classList.remove("glow-ok", "shake");
+  }
 
   document.getElementById("duel-fighter-c").classList.toggle("active", !duel.result && duel.turn === "challenger");
   document.getElementById("duel-fighter-o").classList.toggle("active", !duel.result && duel.turn === "opponent");
@@ -1107,7 +1257,7 @@ function renderDuelCardModal() {
 
   if (duel.answerMode === "oral") {
     stopDuelTimer();
-    document.getElementById("duel-timer-wrap").classList.add("hidden");
+    document.getElementById("duel-ring-timer").classList.add("hidden");
     choicesEl.classList.add("hidden");
     waitHint.classList.add("hidden");
     manualEl.classList.remove("hidden");
@@ -1128,7 +1278,7 @@ function renderDuelCardModal() {
       startDuelTimer(duel.deadline, duel.durationSeconds);
     } else {
       stopDuelTimer();
-      document.getElementById("duel-timer-wrap").classList.add("hidden");
+      document.getElementById("duel-ring-timer").classList.add("hidden");
     }
 
     const activeCanClick = canAnswer && !duelLocalSubmitted && !duel.revealed;

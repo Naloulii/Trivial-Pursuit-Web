@@ -19,59 +19,101 @@
   <div id="scene-container" aria-label="Plateau Trivial Pursuit 3D"></div>
 
   <!-- ===================================================================
-       LOBBY OVERLAY (Landing & Waiting Room)
+       #17: DUEL INTRO SPLASH OVERLAY
+       =================================================================== -->
+  <div id="duel-splash" class="duel-splash hidden" aria-hidden="true">
+    <div class="duel-splash-inner">
+      <div class="duel-splash-kicker">⚔️ DUEL</div>
+      <div class="duel-splash-names">
+        <span id="splash-name-c">A</span>
+        <span class="splash-vs">VS</span>
+        <span id="splash-name-o">B</span>
+      </div>
+      <div class="duel-splash-cat" id="splash-cat">Catégorie</div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       LOBBY OVERLAY (Redesigned Welcome GUI & Waiting Room)
        =================================================================== -->
   <div id="lobby-overlay" class="lobby-overlay">
     <div class="lobby-card">
-      <div class="lobby-brand">
+      <div class="lobby-hero">
         <div class="brand-camembert" id="lobby-brand-icon" aria-hidden="true"></div>
-        <div>
-          <h1>Trivial Pursuit 3D</h1>
-          <p>Plateau 3D · 180 cartes françaises · Multijoueur en ligne &amp; local</p>
+        <div class="lobby-hero-text">
+          <h1>Trivial Pursuit <span class="title-3d">3D</span></h1>
+          <p>Édition multijoueur en ligne · Plateau interactif</p>
+          <div class="hero-pills">
+            <span class="hero-pill">1 008 questions FR</span>
+            <span class="hero-pill kid">Adulte &amp; Enfant</span>
+            <span class="hero-pill p2p">P2P gratuit</span>
+          </div>
         </div>
       </div>
 
       <!-- Step 1: Create / Join / Local -->
       <div id="lobby-entry">
         <div class="mode-tabs" role="tablist">
-          <button type="button" class="mode-tab active" data-tab="online">Multijoueur en ligne</button>
-          <button type="button" class="mode-tab" data-tab="local">Partie locale</button>
+          <button type="button" class="mode-tab active" data-tab="online">🌐 En ligne (P2P)</button>
+          <button type="button" class="mode-tab" data-tab="local">🛋️ Même écran</button>
         </div>
 
-        <div class="form-grid">
-          <label class="field">
-            <span>Votre pseudo</span>
-            <input type="text" id="input-player-name" maxlength="20" placeholder="Ex : Marie" value="Joueur 1" />
-          </label>
-          <label class="field field-color">
-            <span>Couleur</span>
-            <input type="color" id="input-player-color" value="#38bdf8" />
-          </label>
+        <!-- Player Profile Card -->
+        <div class="profile-box">
+          <div class="form-grid">
+            <label class="field">
+              <span>Votre prénom / pseudo</span>
+              <input type="text" id="input-player-name" maxlength="20" placeholder="Ex : Marie" value="Joueur 1" />
+            </label>
+            <label class="field field-color">
+              <span>Pion</span>
+              <input type="color" id="input-player-color" value="#38bdf8" />
+            </label>
+          </div>
+
+          <div class="swatch-row" id="lobby-color-swatches" aria-label="Couleurs rapides du pion"></div>
+
+          <!-- Adulte / Enfant Switch (Adulte par défaut) -->
+          <div class="audience-row">
+            <span class="audience-label">Niveau de questions</span>
+            <div class="audience-switch" id="lobby-audience-switch" role="group" aria-label="Choix Adulte ou Enfant">
+              <button type="button" class="aud-btn active" data-aud="adult">Adulte</button>
+              <button type="button" class="aud-btn" data-aud="kid">★ Enfant</button>
+            </div>
+          </div>
+          <div class="tiny-hint">Les parties peuvent mélanger des joueurs <strong>Adulte</strong> et <strong>Enfant</strong> : chacun reçoit ses propres questions !</div>
+        </div>
+
+        <!-- Table Ambiance Picker -->
+        <div class="ambiance-bar">
+          <span>Ambiance de table</span>
+          <div class="ambiance-btns" id="lobby-ambiance-btns">
+            <button type="button" class="amb-btn active" data-theme="space">Nuit</button>
+            <button type="button" class="amb-btn" data-theme="wood">Bois</button>
+            <button type="button" class="amb-btn" data-theme="casino">Casino</button>
+          </div>
         </div>
 
         <div id="tab-online-panel">
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-online">
+          <button type="button" class="btn btn-primary btn-lg btn-block btn-glow" id="btn-create-online">
             Créer un salon en ligne
           </button>
-          <p class="muted-note center" style="margin: 8px 0 0; font-size: 0.76rem;">
-            Multijoueur P2P (WebRTC) : l'hôte doit garder son onglet ouvert pendant la partie.
-          </p>
 
-          <div class="divider"><span>ou rejoindre un salon existant</span></div>
+          <div class="divider"><span>ou rejoindre avec un code</span></div>
 
           <div class="join-row">
-            <input type="text" id="input-room-code" maxlength="6" placeholder="CODE (EX: AB12CD)" />
+            <input type="text" id="input-room-code" maxlength="6" placeholder="AB12CD" />
             <button type="button" class="btn btn-accent" id="btn-join-online">Rejoindre</button>
           </div>
         </div>
 
         <div id="tab-local-panel" class="hidden">
-          <p class="muted-note">
-            Jouez à plusieurs sur le même écran (pass-and-play) et ajoutez éventuellement des Bots IA.
-          </p>
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-local">
+          <button type="button" class="btn btn-primary btn-lg btn-block btn-glow" id="btn-create-local">
             Démarrer une partie locale
           </button>
+          <p class="muted-note center" style="margin: 8px 0 0;">
+            Ajoutez jusqu'à 6 joueurs (humains ou Bots IA) et choisissez Adulte/Enfant pour chacun.
+          </p>
         </div>
 
         <div id="lobby-error" class="error-banner hidden" role="alert"></div>
@@ -135,7 +177,6 @@
        IN-GAME HUD
        =================================================================== -->
   <div id="game-hud" class="game-hud hidden">
-    <!-- Top Bar -->
     <header class="hud-topbar">
       <div class="hud-left">
         <button type="button" class="room-pill" id="btn-hud-copy-code" title="Copier le lien d'invitation">
@@ -149,6 +190,14 @@
       </div>
 
       <div class="hud-actions">
+        <select id="hud-theme-select" class="hud-select" title="Ambiance de table">
+          <option value="space">Table Nuit</option>
+          <option value="wood">Table Bois</option>
+          <option value="casino">Table Casino</option>
+        </select>
+        <button type="button" class="btn btn-sm active-toggle" id="btn-auto-cam" title="Caméra cinématique automatique">
+          Cam auto
+        </button>
         <div class="cam-group" role="group" aria-label="Angles de caméra">
           <button type="button" class="btn btn-sm" data-cam="iso">3D</button>
           <button type="button" class="btn btn-sm" data-cam="top">Dessus</button>
@@ -161,7 +210,6 @@
       </div>
     </header>
 
-    <!-- Bottom Floating Action Bar (Die Roll / Status Prompt) -->
     <div class="hud-bottom">
       <div id="order-roll-panel" class="order-roll-panel hidden">
         <div class="order-roll-header">
@@ -184,7 +232,6 @@
       </div>
     </div>
 
-    <!-- Right Collapsible Sidebar: Players & Chat/Log -->
     <aside class="hud-sidebar" id="hud-sidebar">
       <div class="sidebar-tabs">
         <button type="button" class="sidebar-tab active" data-side="players">Joueurs</button>
@@ -206,9 +253,7 @@
     </aside>
   </div>
 
-  <!-- ===================================================================
-       CENTER CATEGORY PICKER MODAL
-       =================================================================== -->
+  <!-- CENTER CATEGORY PICKER MODAL -->
   <div id="category-modal" class="modal-backdrop">
     <div class="modal modal-compact">
       <div class="modal-header">
@@ -219,40 +264,40 @@
     </div>
   </div>
 
-  <!-- ===================================================================
-       3D FLIPPING QUESTION CARD MODAL
-       =================================================================== -->
+  <!-- #16, #18, #20: 3D FLIPPING QUESTION CARD MODAL -->
   <div id="card-modal" class="modal-backdrop">
     <div class="card-stage">
       <div class="trivia-card" id="trivia-card">
-        <!-- Front face (hidden during initial flip-in) -->
         <div class="card-face card-back">
           <div class="card-back-pattern">
             <div class="card-back-logo" id="card-back-logo"></div>
             <div class="card-back-title">TRIVIAL PURSUIT</div>
           </div>
         </div>
-        <!-- Question Face -->
-        <div class="card-face card-front">
+        <div class="card-face card-front" id="card-front">
+          <div class="card-foil" id="card-foil"></div>
           <div class="card-front-header" id="card-header">
             <div class="card-badges">
               <span class="card-cat-name" id="card-cat-name">Catégorie</span>
               <span class="card-special-badge hidden" id="card-special-badge"></span>
+              <span class="aud-badge" id="card-aud-badge">Adulte</span>
             </div>
-            <div class="card-player-chip" id="card-player-chip">Joueur</div>
-          </div>
-
-          <div class="card-timer-bar-wrap hidden" id="card-timer-wrap">
-            <div class="card-timer-bar" id="card-timer-bar"></div>
+            <div class="card-header-right">
+              <div class="ring-timer hidden" id="card-ring-timer">
+                <svg viewBox="0 0 40 40">
+                  <circle class="rt-bg" cx="20" cy="20" r="16"></circle>
+                  <circle class="rt-fg" id="card-rt-fg" cx="20" cy="20" r="16"></circle>
+                </svg>
+                <span id="card-rt-text">25</span>
+              </div>
+              <div class="card-player-chip" id="card-player-chip">Joueur</div>
+            </div>
           </div>
 
           <div class="card-body">
             <div class="card-question" id="card-question">Question ?</div>
-
-            <!-- QCM choices -->
             <div class="card-choices" id="card-choices"></div>
 
-            <!-- Oral controls -->
             <div class="card-oral hidden" id="card-oral">
               <div class="oral-answer-box hidden" id="oral-answer-box">
                 <div class="tiny-label">RÉPONSE</div>
@@ -267,7 +312,6 @@
               </div>
             </div>
 
-            <!-- Feedback / Fun fact -->
             <div class="card-feedback hidden" id="card-feedback">
               <div class="feedback-headline" id="feedback-headline"></div>
               <div class="feedback-info" id="feedback-info"></div>
@@ -278,22 +322,17 @@
     </div>
   </div>
 
-  <!-- ===================================================================
-       DUEL SETUP MODAL
-       =================================================================== -->
+  <!-- DUEL SETUP MODAL -->
   <div id="duel-setup-modal" class="modal-backdrop">
     <div class="modal duel-modal">
       <div class="modal-header">
         <h2 id="duel-setup-title">⚔️ Case Duel !</h2>
       </div>
       <p class="muted-note" id="duel-setup-sub">Choisissez votre adversaire puis la catégorie du duel.</p>
-
       <div class="duel-section-label">1. Adversaire</div>
       <div id="duel-opponent-grid" class="duel-opponent-grid"></div>
-
       <div class="duel-section-label" style="margin-top: 14px;">2. Catégorie (★ = vol de camembert possible)</div>
       <div id="duel-cat-grid" class="cat-picker-grid"></div>
-
       <div class="modal-footer" style="justify-content: space-between;">
         <span class="muted-note" id="duel-stake-note" style="margin: 0;"></span>
         <button type="button" class="btn btn-primary" id="btn-launch-duel" disabled>Lancer le duel</button>
@@ -301,12 +340,10 @@
     </div>
   </div>
 
-  <!-- ===================================================================
-       DUEL CARD MODAL (Simultaneous QCM / Oral / Local Manual)
-       =================================================================== -->
+  <!-- DUEL CARD MODAL (turn-by-turn, distinct question & audience per player) -->
   <div id="duel-card-modal" class="modal-backdrop">
-    <div class="modal duel-card-modal">
-      <div class="duel-vs-bar" id="duel-vs-bar">
+    <div class="modal duel-card-modal" id="duel-card-box">
+      <div class="duel-vs-bar">
         <div class="duel-fighter" id="duel-fighter-c">
           <span class="duel-fighter-dot" id="duel-dot-c"></span>
           <span class="duel-fighter-name" id="duel-name-c">A</span>
@@ -321,23 +358,26 @@
       </div>
 
       <div class="duel-cat-strip" id="duel-cat-strip">
-        <span id="duel-cat-label">Catégorie</span>
-        <span class="duel-turn-badge" id="duel-turn-badge">Question 1/2</span>
-        <span class="duel-steal-pill hidden" id="duel-steal-pill">★ Vol de camembert en jeu</span>
-      </div>
-
-      <div class="card-timer-bar-wrap hidden" id="duel-timer-wrap">
-        <div class="card-timer-bar" id="duel-timer-bar"></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="duel-cat-label">Catégorie</span>
+          <span class="aud-badge" id="duel-aud-badge">Adulte</span>
+          <span class="duel-turn-badge" id="duel-turn-badge">Question 1/2</span>
+          <span class="duel-steal-pill hidden" id="duel-steal-pill">★ Vol de camembert</span>
+        </div>
+        <div class="ring-timer hidden" id="duel-ring-timer">
+          <svg viewBox="0 0 40 40">
+            <circle class="rt-bg" cx="20" cy="20" r="16"></circle>
+            <circle class="rt-fg" id="duel-rt-fg" cx="20" cy="20" r="16"></circle>
+          </svg>
+          <span id="duel-rt-text">25</span>
+        </div>
       </div>
 
       <div class="card-body">
         <div class="card-question" id="duel-question">Question ?</div>
-
-        <!-- Simultaneous QCM -->
         <div class="card-choices" id="duel-choices"></div>
         <div id="duel-wait-hint" class="muted-note center hidden"></div>
 
-        <!-- Oral validation for current duelist -->
         <div class="card-oral hidden" id="duel-manual">
           <div class="oral-answer-box hidden" id="duel-oral-answer-box">
             <div class="tiny-label">RÉPONSE</div>
@@ -352,7 +392,6 @@
           </div>
         </div>
 
-        <!-- Duel Result Feedback -->
         <div class="card-feedback hidden" id="duel-feedback">
           <div class="feedback-headline" id="duel-feedback-headline"></div>
           <div class="feedback-info" id="duel-feedback-info"></div>
@@ -361,9 +400,7 @@
     </div>
   </div>
 
-  <!-- ===================================================================
-       COLORS & CATEGORIES MODAL
-       =================================================================== -->
+  <!-- COLORS & CATEGORIES MODAL -->
   <div id="colors-modal" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
@@ -380,9 +417,7 @@
     </div>
   </div>
 
-  <!-- ===================================================================
-       VICTORY MODAL
-       =================================================================== -->
+  <!-- VICTORY MODAL -->
   <div id="victory-modal" class="modal-backdrop">
     <div class="modal victory-modal">
       <div class="victory-trophy">🏆</div>

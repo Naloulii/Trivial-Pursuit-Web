@@ -39,12 +39,17 @@ function wedgeCount(player) {
   return player.wedges.filter(Boolean).length;
 }
 
+function normalizeAudience(aud) {
+  return aud === "kid" ? "kid" : "adult";
+}
+
 export function createGameEngine({
   code,
   mode = "online",
   hostPeerId = "host",
   hostName = "Joueur 1",
   hostColor = DEFAULT_PLAYER_COLORS[0],
+  hostAudience = "adult",
   onBroadcast
 }) {
   const BOARD = createBoardGraph();
@@ -67,6 +72,7 @@ export function createGameEngine({
         peerId: hostPeerId,
         name: sanitizeText(hostName, 20) || "Joueur 1",
         color: isValidHexColor(hostColor) ? hostColor : DEFAULT_PLAYER_COLORS[0],
+        audience: normalizeAudience(hostAudience),
         nodeId: "center",
         wedges: [false, false, false, false, false, false],
         isBot: false
@@ -98,6 +104,7 @@ export function createGameEngine({
       peerId: null,
       name: "Joueur 2",
       color: DEFAULT_PLAYER_COLORS[1],
+      audience: "adult",
       nodeId: "center",
       wedges: [false, false, false, false, false, false],
       isBot: false
@@ -148,6 +155,7 @@ export function createGameEngine({
     return {
       id: card.id,
       categoryIndex: card.categoryIndex,
+      audience: card.audience || "adult",
       q: card.q,
       choices: card.shuffledChoices,
       isHQ: card.isHQ,
@@ -189,6 +197,7 @@ export function createGameEngine({
         ? {
             id: duel.card.id,
             categoryIndex: duel.card.categoryIndex,
+            audience: duel.card.audience || "adult",
             q: duel.card.q,
             choices: duel.card.shuffledChoices,
             correctIndex: duel.revealed ? duel.card.correctIndex : null,
@@ -223,6 +232,7 @@ export function createGameEngine({
         id: p.id,
         name: p.name,
         color: p.color,
+        audience: p.audience || "adult",
         nodeId: p.nodeId,
         wedges: [...p.wedges],
         isBot: p.isBot,
@@ -407,7 +417,7 @@ export function createGameEngine({
 
     const act = activePlayer();
     const isFinal = isCenter && wedgeCount(act) === 6;
-    const drawn = drawQuestion(categoryIndex, room.usedQuestionIds);
+    const drawn = drawQuestion(categoryIndex, room.usedQuestionIds, act.audience || "adult");
     const durationSeconds = room.answerMode === "qcm" && room.timerSeconds > 0 ? room.timerSeconds : 0;
     const deadline = durationSeconds > 0 ? Date.now() + durationSeconds * 1000 : null;
 
@@ -555,15 +565,15 @@ export function createGameEngine({
 
     const duel = room.duel;
     duel.turn = turnRole;
-    duel.card = drawQuestion(duel.categoryIndex, room.usedQuestionIds);
+    const currentPlayerId = turnRole === "challenger" ? duel.challengerId : duel.opponentId;
+    const currentPlayer = room.players.find((p) => p.id === currentPlayerId);
+    const catName = room.categories[duel.categoryIndex]?.name || "Catégorie";
+
+    duel.card = drawQuestion(duel.categoryIndex, room.usedQuestionIds, currentPlayer?.audience || "adult");
     duel.revealed = false;
     duel.chosenIndex = null;
     duel.wasCorrect = null;
     duel.turnFeedback = null;
-
-    const currentPlayerId = turnRole === "challenger" ? duel.challengerId : duel.opponentId;
-    const currentPlayer = room.players.find((p) => p.id === currentPlayerId);
-    const catName = room.categories[duel.categoryIndex]?.name || "Catégorie";
 
     const durationSeconds = duel.answerMode === "qcm" && room.timerSeconds > 0 ? room.timerSeconds : 0;
     duel.durationSeconds = durationSeconds;
@@ -1004,6 +1014,7 @@ export function createGameEngine({
 
       const playerName = sanitizeText(payload.playerName, 20) || `Joueur ${room.players.length + 1}`;
       const color = isValidHexColor(payload.playerColor) ? payload.playerColor : nextAvailableColor();
+      const audience = normalizeAudience(payload.audience);
       const playerId = makeId();
       const token = makeToken();
 
@@ -1013,12 +1024,13 @@ export function createGameEngine({
         peerId,
         name: playerName,
         color,
+        audience,
         nodeId: "center",
         wedges: [false, false, false, false, false, false],
         isBot: false
       });
 
-      addLog(`${playerName} a rejoint le salon.`, "system");
+      addLog(`${playerName} (${audience === "kid" ? "Enfant" : "Adulte"}) a rejoint le salon.`, "system");
       reply({ ok: true, code: room.code, playerId, token, state: getState() });
       broadcastState();
       return;
@@ -1052,6 +1064,9 @@ export function createGameEngine({
         if (clean) player.name = clean;
       }
       if (isValidHexColor(payload.color)) player.color = payload.color;
+      if (payload.audience === "adult" || payload.audience === "kid") {
+        player.audience = payload.audience;
+      }
       broadcastState();
       return;
     }
@@ -1066,6 +1081,7 @@ export function createGameEngine({
         peerId: null,
         name: room.mode === "local" ? `Joueur ${room.players.length + 1}` : `Bot ${botName}`,
         color: nextAvailableColor(),
+        audience: normalizeAudience(payload.audience),
         nodeId: "center",
         wedges: [false, false, false, false, false, false],
         isBot: room.mode !== "local"
@@ -1085,6 +1101,7 @@ export function createGameEngine({
         peerId: null,
         name: `Bot ${botName}`,
         color: nextAvailableColor(),
+        audience: normalizeAudience(payload.audience),
         nodeId: "center",
         wedges: [false, false, false, false, false, false],
         isBot: true

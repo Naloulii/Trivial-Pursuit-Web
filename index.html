@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
   <script type="importmap">
     {
       "imports": {
@@ -41,10 +41,11 @@
     <div class="lobby-card glass-surface">
       <div class="lobby-hero">
         <div class="brand-camembert" id="lobby-brand-icon" aria-hidden="true"></div>
-        <div class="lobby-hero-text">
+        <div class="lobby-hero-text" style="flex:1;min-width:0;">
           <h1>Trivial Pursuit</h1>
           <p>Multijoueur en ligne · Plateau interactif</p>
         </div>
+        <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
       </div>
 
       <!-- Step 1: Entry -->
@@ -241,6 +242,7 @@
           <button type="button" class="btn btn-sm" data-cam="focus">Pion</button>
         </div>
         <button type="button" class="btn btn-sm" id="btn-open-colors">Couleurs</button>
+        <button type="button" class="btn btn-sm" id="btn-hud-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
         <button type="button" class="btn btn-sm hidden" id="btn-hud-restart">Rejouer</button>
         <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-sidebar">Joueurs</button>
         <button type="button" class="btn btn-sm btn-danger" id="btn-hud-leave">Quitter</button>
@@ -437,6 +439,43 @@
     </div>
   </div>
 
+  <!-- AUDIO SETTINGS MODAL -->
+  <div id="audio-modal" class="modal-backdrop">
+    <div class="modal modal-compact glass-surface">
+      <div class="modal-header">
+        <h2>Audio &amp; Ambiance</h2>
+        <button type="button" class="icon-btn" id="btn-close-audio" aria-label="Fermer">✕</button>
+      </div>
+      <div class="audio-controls-list">
+        <div class="audio-row">
+          <div class="audio-row-head">
+            <label for="audio-music-toggle">Musique de fond</label>
+            <input type="checkbox" id="audio-music-toggle" class="glass-switch" checked />
+          </div>
+          <input type="range" id="audio-music-vol" min="0" max="100" value="30" class="glass-slider" />
+        </div>
+        <div class="audio-row">
+          <div class="audio-row-head">
+            <label for="audio-ambient-toggle">Bruit d'ambiance</label>
+            <input type="checkbox" id="audio-ambient-toggle" class="glass-switch" checked />
+          </div>
+          <input type="range" id="audio-ambient-vol" min="0" max="100" value="28" class="glass-slider" />
+        </div>
+        <div class="audio-row">
+          <div class="audio-row-head">
+            <label for="audio-sfx-toggle">Effets sonores (SFX)</label>
+            <input type="checkbox" id="audio-sfx-toggle" class="glass-switch" checked />
+          </div>
+          <input type="range" id="audio-sfx-vol" min="0" max="100" value="65" class="glass-slider" />
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button type="button" class="btn btn-ghost" id="btn-audio-mute-all">Tout couper</button>
+        <button type="button" class="btn btn-primary" id="btn-done-audio">OK</button>
+      </div>
+    </div>
+  </div>
+
   <!-- COLORS & CATEGORIES MODAL -->
   <div id="colors-modal" class="modal-backdrop">
     <div class="modal glass-surface">
@@ -471,6 +510,6 @@
   <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
-  <script type="module" src="./js/main.js?v=10"></script>
+  <script type="module" src="./js/main.js?v=11"></script>
 </body>
 </html>

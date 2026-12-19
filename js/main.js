@@ -7,9 +7,64 @@
 import { createBoardScene } from "./scene3d.js";
 import { createCardController } from "./card.js";
 import { createNetClient } from "./net.js";
+import { createAudioEngine } from "./audio.js";
 
 const SESSION_KEY = "tp3d_session";
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+// ============================================================
+// Audio Engine (SFX + Ambience + Adaptive Music)
+// ============================================================
+
+const audio = createAudioEngine();
+
+function syncAudioUI() {
+  const p = audio.getPrefs();
+  const anyOn = p.music || p.ambient || p.sfx;
+  const icon = anyOn ? "🔊" : "🔇";
+  const bLobby = document.getElementById("btn-lobby-audio");
+  const bHud = document.getElementById("btn-hud-audio");
+  if (bLobby) bLobby.textContent = icon;
+  if (bHud) bHud.textContent = icon;
+
+  const mToggle = document.getElementById("audio-music-toggle");
+  const aToggle = document.getElementById("audio-ambient-toggle");
+  const sToggle = document.getElementById("audio-sfx-toggle");
+  const mVol = document.getElementById("audio-music-vol");
+  const aVol = document.getElementById("audio-ambient-vol");
+  const sVol = document.getElementById("audio-sfx-vol");
+  const muteAllBtn = document.getElementById("btn-audio-mute-all");
+
+  if (mToggle) mToggle.checked = p.music;
+  if (aToggle) aToggle.checked = p.ambient;
+  if (sToggle) sToggle.checked = p.sfx;
+  if (mVol) mVol.value = String(Math.round(p.musicVol * 100));
+  if (aVol) aVol.value = String(Math.round(p.ambientVol * 100));
+  if (sVol) sVol.value = String(Math.round(p.sfxVol * 100));
+  if (muteAllBtn) muteAllBtn.textContent = anyOn ? "Tout couper" : "Tout activer";
+}
+
+function openAudioModal() {
+  audio.unlock();
+  syncAudioUI();
+  document.getElementById("audio-modal").classList.add("open");
+}
+
+function closeAudioModal() {
+  document.getElementById("audio-modal").classList.remove("open");
+}
+
+// Unlock Web Audio on first user interaction (autoplay policy)
+document.addEventListener("pointerdown", () => audio.unlock(), { once: true });
+document.addEventListener("keydown", () => audio.unlock(), { once: true });
+
+// Subtle glossy click SFX on buttons
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.closest && e.target.closest("button")) {
+    audio.unlock();
+    audio.playClick();
+  }
+});
 
 // ============================================================
 // State & Network Setup (PeerJS WebRTC P2P + Local)
@@ -120,6 +175,7 @@ function audBadgeHtml(aud) {
 }
 
 function showDuelSplash(challenger, opponent, cat) {
+  audio.playDuelStart();
   const el = document.getElementById("duel-splash");
   document.getElementById("splash-name-c").textContent = challenger?.name || "A";
   document.getElementById("splash-name-o").textContent = opponent?.name || "B";
@@ -151,6 +207,7 @@ function startDuelTimer(deadline, durationSeconds) {
   }
   wrap.classList.remove("hidden");
   const totalMs = durationSeconds * 1000;
+  let lastSec = null;
   const tick = () => {
     const rem = Math.max(0, deadline - Date.now());
     const frac = Math.max(0, Math.min(1, rem / totalMs));
@@ -158,6 +215,10 @@ function startDuelTimer(deadline, durationSeconds) {
     const secs = Math.ceil(rem / 1000);
     txt.textContent = String(secs);
     wrap.classList.toggle("urgent", secs <= 5 && secs > 0);
+    if (secs <= 5 && secs > 0 && secs !== lastSec) {
+      lastSec = secs;
+      audio.playTimerTick();
+    }
     if (rem <= 0) stopDuelTimer();
   };
   tick();
@@ -241,6 +302,12 @@ const cardCtrl = createCardController({
   },
   onOralResolve(correct) {
     socket.emit("resolve_oral", { correct });
+  },
+  onCardFlip() {
+    audio.playCardFlip();
+  },
+  onUrgentTick() {
+    audio.playTimerTick();
   }
 });
 
@@ -334,6 +401,7 @@ document.querySelectorAll("#lobby-audience-switch .aud-btn").forEach((btn) => {
 // Table ambiance preview cards (lobby + HUD)
 function applyTableTheme(themeKey) {
   scene3d.setTableTheme(themeKey);
+  audio.setTheme(themeKey);
   document.querySelectorAll("#lobby-ambiance-btns .amb-preview-card").forEach((b) => {
     const isAct = b.dataset.theme === themeKey;
     b.classList.toggle("active", isAct);
@@ -654,6 +722,41 @@ document.getElementById("btn-open-colors").addEventListener("click", openColorsM
 document.getElementById("btn-lobby-colors").addEventListener("click", openColorsModal);
 document.getElementById("btn-close-colors").addEventListener("click", closeColorsModal);
 document.getElementById("btn-done-colors").addEventListener("click", closeColorsModal);
+
+// Audio modal listeners
+document.getElementById("btn-lobby-audio").addEventListener("click", openAudioModal);
+document.getElementById("btn-hud-audio").addEventListener("click", openAudioModal);
+document.getElementById("btn-close-audio").addEventListener("click", closeAudioModal);
+document.getElementById("btn-done-audio").addEventListener("click", closeAudioModal);
+document.getElementById("audio-modal").addEventListener("click", (e) => {
+  if (e.target.id === "audio-modal") closeAudioModal();
+});
+document.getElementById("audio-music-toggle").addEventListener("change", (e) => {
+  audio.setPref("music", e.target.checked);
+  syncAudioUI();
+});
+document.getElementById("audio-ambient-toggle").addEventListener("change", (e) => {
+  audio.setPref("ambient", e.target.checked);
+  syncAudioUI();
+});
+document.getElementById("audio-sfx-toggle").addEventListener("change", (e) => {
+  audio.setPref("sfx", e.target.checked);
+  syncAudioUI();
+});
+document.getElementById("audio-music-vol").addEventListener("input", (e) => {
+  audio.setPref("musicVol", Number(e.target.value) / 100);
+});
+document.getElementById("audio-ambient-vol").addEventListener("input", (e) => {
+  audio.setPref("ambientVol", Number(e.target.value) / 100);
+});
+document.getElementById("audio-sfx-vol").addEventListener("input", (e) => {
+  audio.setPref("sfxVol", Number(e.target.value) / 100);
+});
+document.getElementById("btn-audio-mute-all").addEventListener("click", () => {
+  audio.toggleAllMute();
+  syncAudioUI();
+});
+syncAudioUI();
 
 // Keyboard shortcut: Space to roll die
 document.addEventListener("keydown", (e) => {
@@ -1444,7 +1547,25 @@ function renderAll() {
 
 socket.on("state_update", (newState) => {
   const prevPhase = roomState?.phase;
+  const prevCount = roomState?.players?.length || 0;
   roomState = newState;
+
+  // Adaptive music mood (lounge vs duel)
+  audio.setDuelMode(newState.phase === "DUEL_SETUP" || newState.phase === "DUEL_CARD");
+
+  // Join chime when a new player enters lobby
+  if (prevPhase === "LOBBY" && newState.phase === "LOBBY" && newState.players.length > prevCount) {
+    audio.playJoin();
+  }
+  // Roll-again playful chime
+  if (prevPhase === "MOVE" && newState.phase === "ROLL" && String(newState.notice || "").includes("Rejouer")) {
+    audio.playRollAgain();
+  }
+  // Victory fanfare
+  if (prevPhase !== "VICTORY" && newState.phase === "VICTORY") {
+    audio.playVictory();
+  }
+
   renderAll();
   if (prevPhase === "LOBBY" && (newState.phase === "ORDER_ROLL" || newState.phase === "ROLL")) {
     scene3d.setCameraPreset("iso");
@@ -1455,12 +1576,19 @@ socket.on("state_update", (newState) => {
 });
 
 socket.on("duel_result", (res) => {
+  if (res?.winnerRole && res.winnerRole !== "none") {
+    if (res.stolenWedge) audio.playWedgeGain();
+    else audio.playDuelWin();
+  } else {
+    audio.playWrong();
+  }
   if (res?.stolenWedge) {
     showToast(`⚔️ Camembert volé par ${res.winnerName} !`);
   }
 });
 
 socket.on("dice_rolled", ({ value }) => {
+  audio.playDiceRoll();
   lastRollDisplay = value;
   const miniDie = document.getElementById("mini-die");
   miniDie.classList.add("rolling");
@@ -1473,9 +1601,18 @@ socket.on("dice_rolled", ({ value }) => {
 
 socket.on("pawn_moved", ({ playerId, path }) => {
   scene3d.animatePawnMove(playerId, path);
+  // Sync ascending marimba hop SFX per tile
+  const steps = Math.max(0, (path?.length || 1) - 1);
+  for (let i = 0; i < steps; i++) {
+    setTimeout(() => audio.playPawnHop(i), i * 195);
+  }
 });
 
 socket.on("answer_result", (result) => {
+  if (result?.victory) audio.playVictory();
+  else if (result?.gainedWedge) audio.playWedgeGain();
+  else if (result?.correct) audio.playCorrect();
+  else audio.playWrong();
   cardCtrl.showResult(result);
 });
 

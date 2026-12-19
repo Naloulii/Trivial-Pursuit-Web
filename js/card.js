@@ -6,7 +6,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 16; // r = 16 -> ~100.53
 export function createCardController({
   onSubmitAnswer,
   onOralReveal,
-  onOralResolve
+  onOralResolve,
+  onCardFlip,
+  onUrgentTick
 }) {
   const modal = document.getElementById("card-modal");
   const cardEl = document.getElementById("trivia-card");
@@ -34,6 +36,7 @@ export function createCardController({
   let activeCardId = null;
   let timerInterval = null;
   let hasSubmitted = false;
+  let lastTickSec = null;
 
   ringFg.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
 
@@ -65,6 +68,10 @@ export function createCardController({
       const secs = Math.ceil(remaining / 1000);
       ringText.textContent = String(secs);
       ringTimerWrap.classList.toggle("urgent", secs <= 5 && secs > 0);
+      if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
+        lastTickSec = secs;
+        onUrgentTick?.(secs);
+      }
       if (remaining <= 0) stopTimer();
     };
     tick();
@@ -122,9 +129,11 @@ export function createCardController({
     if (isNewCard) {
       activeCardId = card.id;
       hasSubmitted = false;
+      lastTickSec = null;
       frontEl.classList.remove("shake", "glow-ok");
       feedbackEl.classList.add("hidden");
       feedbackEl.classList.remove("ok", "ko");
+      onCardFlip?.();
 
       modal.classList.add("open");
       cardEl.classList.remove("flipped");

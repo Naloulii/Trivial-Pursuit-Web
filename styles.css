@@ -2364,3 +2364,77 @@ select:focus {
     gap: 6px;
   }
 }
+
+/* ===================================================================
+   LIQUID GLASS AUDIO CONTROLS & MODAL
+   =================================================================== */
+.audio-icon-btn {
+  width: 38px;
+  height: 38px;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.audio-controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.audio-row {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 #FFFFFF;
+}
+
+.audio-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--forest);
+}
+
+.glass-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(135, 183, 232, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.glass-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2px 5px rgba(59, 85, 52, 0.22);
+  transition: transform 0.18s ease;
+}
+
+.glass-switch:checked {
+  background: var(--forest);
+}
+
+.glass-switch:checked::before {
+  transform: translateX(20px);
+}
+
+.glass-slider {
+  width: 100%;
+  accent-color: var(--coral);
+  cursor: pointer;
+}

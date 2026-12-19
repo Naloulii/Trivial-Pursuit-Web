@@ -1179,7 +1179,7 @@ function renderHUD() {
   });
   // Special tiles legend
   [
-    { label: "Duel (vol de camembert)", color: "#7c3aed" },
+    { label: "Duel (vol)", color: "#7c3aed" },
     { label: "Rejouer", color: "#e2e8f0" }
   ].forEach((sp) => {
     const item = document.createElement("div");

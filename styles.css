@@ -389,10 +389,14 @@ kbd {
 }
 
 .field input[type="text"],
-.join-row input[type="text"],
-select {
+.join-row input[type="text"] {
   width: 100%;
   min-width: 0;
+}
+
+.field input[type="text"],
+.join-row input[type="text"],
+select {
   background: rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 14px;
@@ -766,6 +770,7 @@ input[type="color"]::-moz-color-swatch {
 }
 
 .setting-row select {
+  width: auto;
   padding: 6px 10px;
   font-size: 0.8rem;
   border-radius: 999px;
@@ -836,11 +841,12 @@ input[type="color"]::-moz-color-swatch {
   top: 12px;
   left: 12px;
   right: 12px;
+  z-index: 25;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
 }
 
@@ -850,7 +856,9 @@ input[type="color"]::-moz-color-swatch {
 
 .hud-left {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
 }
@@ -884,6 +892,15 @@ input[type="color"]::-moz-color-swatch {
   font-size: 0.86rem;
   font-weight: 700;
   color: var(--forest-deep);
+  max-width: 340px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#hud-turn-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .turn-dot {
@@ -892,9 +909,11 @@ input[type="color"]::-moz-color-swatch {
   border-radius: 50%;
   border: 2px solid #FFFFFF;
   box-shadow: 0 2px 5px rgba(59, 85, 52, 0.25);
+  flex-shrink: 0;
 }
 
 .hud-select {
+  width: auto;
   padding: 6px 10px;
   border-radius: 999px;
   font-size: 0.76rem;
@@ -1072,9 +1091,10 @@ input[type="color"]::-moz-color-swatch {
 /* Right Collapsible Sidebar */
 .hud-sidebar {
   position: fixed;
-  top: 70px;
+  top: 72px;
   right: 12px;
   bottom: 14px;
+  z-index: 15;
   width: 292px;
   max-width: calc(100vw - 24px);
   border-radius: 24px;
@@ -1216,23 +1236,31 @@ input[type="color"]::-moz-color-swatch {
 
 .hud-legend {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.7);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 10px;
 }
 
 .hud-legend-item {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 0.7rem;
   font-weight: 600;
   color: var(--forest-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.hud-legend-item span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-legend-dot {
@@ -2114,7 +2142,15 @@ input[type="color"]::-moz-color-swatch {
 }
 
 .hud-actions.glass-pill-group {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
   scrollbar-width: none;
+}
+
+.hud-actions.glass-pill-group > *,
+.hud-actions .cam-group {
+  flex-shrink: 0;
 }
 
 .hud-actions.glass-pill-group::-webkit-scrollbar {
@@ -2177,6 +2213,7 @@ input[type="color"]::-moz-color-swatch {
   .turn-banner {
     flex: 1;
     min-width: 0;
+    max-width: none;
     padding: 7px 12px;
     font-size: 0.78rem;
     white-space: nowrap;
@@ -2648,7 +2685,6 @@ html[data-theme="dark"] .amb-preview-card,
 html[data-theme="dark"] .audio-row,
 html[data-theme="dark"] .cat-editor-row,
 html[data-theme="dark"] .hud-player-card,
-html[data-theme="dark"] .hud-legend-item,
 html[data-theme="dark"] .order-roll-row,
 html[data-theme="dark"] .chat-msg,
 html[data-theme="dark"] .preset-btn,
@@ -2754,6 +2790,23 @@ html[data-theme="dark"] .hud-sidebar {
 html[data-theme="dark"] .sidebar-tabs {
   background: rgba(10, 16, 28, 0.55);
   border-color: rgba(255, 255, 255, 0.12);
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .hud-legend {
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .hud-legend-item {
+  color: #CBD5E1;
+}
+
+html[data-theme="dark"] .hud-legend-dot {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+html[data-theme="dark"] .hud-wedge-dot {
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 html[data-theme="dark"] .sidebar-tab {

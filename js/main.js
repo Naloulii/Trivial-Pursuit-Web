@@ -1,4 +1,4 @@
-import {
+﻿import {
   DEFAULT_CATEGORIES,
   DEFAULT_PLAYER_COLORS,
   THEME_PRESETS,
@@ -284,11 +284,19 @@ document.querySelectorAll(".mode-tab").forEach((tab) => {
   });
 });
 
-// Pre-fill room code from URL query
+// Pre-fill room code from URL query & show clear join hint
 const urlParams = new URLSearchParams(window.location.search);
 const urlRoom = urlParams.get("room");
 if (urlRoom) {
-  document.getElementById("input-room-code").value = urlRoom.toUpperCase().slice(0, 6);
+  const cleanUrlRoom = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  const codeInput = document.getElementById("input-room-code");
+  codeInput.value = cleanUrlRoom;
+  if (cleanUrlRoom.length >= 4) {
+    const hint = document.createElement("div");
+    hint.className = "invite-hint";
+    hint.textContent = `Invitation au salon ${cleanUrlRoom} — choisissez votre pseudo puis cliquez sur Rejoindre.`;
+    codeInput.closest("#tab-online-panel")?.appendChild(hint);
+  }
 }
 
 // Quick color swatches in lobby
@@ -1440,6 +1448,9 @@ socket.on("state_update", (newState) => {
   renderAll();
   if (prevPhase === "LOBBY" && (newState.phase === "ORDER_ROLL" || newState.phase === "ROLL")) {
     scene3d.setCameraPreset("iso");
+    if (window.innerWidth <= 900) {
+      document.getElementById("hud-sidebar").classList.add("collapsed");
+    }
   }
 });
 
@@ -1501,5 +1512,10 @@ socket.on("connect", () => {
     });
   }
 });
+
+// Auto-collapse sidebar on narrow mobile screens at startup
+if (window.innerWidth <= 900) {
+  document.getElementById("hud-sidebar").classList.add("collapsed");
+}
 
 renderAll();

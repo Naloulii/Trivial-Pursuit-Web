@@ -1,16 +1,43 @@
-// PeerJS (WebRTC P2P) + Local in-memory transport with a Socket.IO-like API.
+// PeerJS (WebRTC) + Local in-memory transport with a Socket.IO-like API.
+// Includes TURN relays, JSON serialization, host send-queueing (fixes conn.open race),
+// and automatic signaling reconnection so mobile <-> desktop joins work reliably.
 import { createGameEngine, makeRoomCode } from "./engine.js";
 
 const PEER_PREFIX = "tp3d-naloulii-";
 const PEER_CONFIG = {
   debug: 0,
   config: {
+    iceCandidatePoolSize: 10,
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:global.stun.twilio.com:3478" },
+      {
+        urls: "turn:openrelay.metered.ca:80",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      },
+      {
+        urls: "turn:openrelay.metered.ca:443?transport=tcp",
+        username: "openrelayproject",
+        credential: "openrelayproject"
+      }
     ]
   }
 };
+
+function normalizeRoomCode(raw) {
+  return String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+}
 
 export function createNetClient() {
   const listeners = new Map();
@@ -19,6 +46,7 @@ export function createNetClient() {
   let peer = null;
   let hostConn = null;
   const guestConns = new Map(); // peerId -> DataConnection
+  const connQueues = new WeakMap(); // DataConnection -> Array<object>
   const pendingCbs = new Map();
   let reqCounter = 0;
 
@@ -37,6 +65,40 @@ export function createNetClient() {
   function on(event, fn) {
     if (!listeners.has(event)) listeners.set(event, []);
     listeners.get(event).push(fn);
+  }
+
+  // Safely send over a PeerJS DataConnection, queueing if conn.open is not yet true
+  // (fixes the classic race where the host receives "data" before its "open" flag flips).
+  function safeSend(conn, message) {
+    if (!conn) return;
+    if (conn.open) {
+      try {
+        conn.send(message);
+        return;
+      } catch (err) {
+        console.warn("[net] send failed, queueing:", err);
+      }
+    }
+    let queue = connQueues.get(conn);
+    if (!queue) {
+      queue = [];
+      connQueues.set(conn, queue);
+    }
+    queue.push(message);
+  }
+
+  function flushQueue(conn) {
+    const queue = connQueues.get(conn);
+    if (!queue || queue.length === 0 || !conn.open) return;
+    while (queue.length > 0 && conn.open) {
+      const msg = queue.shift();
+      try {
+        conn.send(msg);
+      } catch (err) {
+        console.warn("[net] flush send failed:", err);
+        break;
+      }
+    }
   }
 
   function destroyPeer() {
@@ -64,13 +126,7 @@ export function createNetClient() {
     trigger(event, data);
     if (mode === "host") {
       for (const conn of guestConns.values()) {
-        if (conn.open) {
-          try {
-            conn.send({ kind: "event", event, data });
-          } catch {
-            // ignore broken pipe
-          }
-        }
+        safeSend(conn, { kind: "event", event, data });
       }
     }
   }
@@ -125,9 +181,20 @@ export function createNetClient() {
       if (!settled) {
         settled = true;
         destroyPeer();
-        cb?.({ ok: false, error: "Impossible de joindre le serveur de salons." });
+        cb?.({ ok: false, error: "Impossible de créer le salon pour le moment. Réessayez." });
       }
-    }, 12000);
+    }, 18000);
+
+    // Keep signaling socket alive if mobile tab momentarily disconnects
+    p.on("disconnected", () => {
+      if (peer === p && !p.destroyed && mode === "host") {
+        setTimeout(() => {
+          try {
+            if (!p.destroyed && p.disconnected) p.reconnect();
+          } catch { /* ignore */ }
+        }, 800);
+      }
+    });
 
     p.on("open", () => {
       if (settled) return;
@@ -149,11 +216,15 @@ export function createNetClient() {
         const guestPeerId = conn.peer;
         guestConns.set(guestPeerId, conn);
 
+        conn.on("open", () => {
+          flushQueue(conn);
+        });
+
         conn.on("data", (msg) => {
           if (!msg || msg.kind !== "action" || !engine) return;
           engine.handleAction(guestPeerId, msg.event, msg.payload || {}, (res) => {
-            if (msg.reqId && conn.open) {
-              conn.send({ kind: "ack", reqId: msg.reqId, res });
+            if (msg.reqId) {
+              safeSend(conn, { kind: "ack", reqId: msg.reqId, res });
             }
           });
         });
@@ -163,10 +234,15 @@ export function createNetClient() {
           engine?.handlePeerDisconnect(guestPeerId);
         });
 
-        conn.on("error", () => {
-          guestConns.delete(guestPeerId);
-          engine?.handlePeerDisconnect(guestPeerId);
+        conn.on("error", (err) => {
+          console.warn("[net] guest conn error:", err);
+          if (!conn.open) {
+            guestConns.delete(guestPeerId);
+            engine?.handlePeerDisconnect(guestPeerId);
+          }
         });
+
+        if (conn.open) flushQueue(conn);
       });
 
       cb?.({
@@ -189,7 +265,7 @@ export function createNetClient() {
         destroyPeer();
         cb?.({
           ok: false,
-          error: `Erreur de connexion : ${err?.type || err?.message || "connexion impossible"}`
+          error: `Impossible de créer le salon (${err?.type || err?.message || "erreur réseau"}).`
         });
       }
     });
@@ -205,9 +281,9 @@ export function createNetClient() {
       return;
     }
 
-    const code = String(payload.code || "").trim().toUpperCase();
-    if (!code) {
-      cb?.({ ok: false, error: "Entrez un code de salon valide." });
+    const code = normalizeRoomCode(payload.code);
+    if (code.length < 4) {
+      cb?.({ ok: false, error: "Entrez un code de salon valide (6 caractères)." });
       return;
     }
 
@@ -222,39 +298,56 @@ export function createNetClient() {
         destroyPeer();
         cb?.({
           ok: false,
-          error: "Salon introuvable ou hôte hors ligne (vérifiez le code)."
+          error: "Délai dépassé : vérifiez le code et que l'hôte a bien son onglet ouvert."
         });
       }
-    }, 12000);
+    }, 20000);
+
+    let joinSent = false;
+    function sendJoin(conn) {
+      if (joinSent) return;
+      joinSent = true;
+      const reqId = `req-${++reqCounter}`;
+      pendingCbs.set(reqId, (res) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          if (!res?.ok) destroyPeer();
+          cb?.(res);
+        }
+      });
+      safeSend(conn, {
+        kind: "action",
+        event: "join_room",
+        payload: {
+          code,
+          playerName: payload.playerName,
+          playerColor: payload.playerColor,
+          audience: payload.audience || "adult",
+          token: payload.token || null
+        },
+        reqId
+      });
+    }
 
     p.on("open", () => {
-      const conn = p.connect(targetPeerId, { reliable: true });
+      const conn = p.connect(targetPeerId, {
+        reliable: true,
+        serialization: "json"
+      });
       hostConn = conn;
 
       conn.on("open", () => {
         mode = "guest";
-        const reqId = `req-${++reqCounter}`;
-        pendingCbs.set(reqId, (res) => {
-          if (!settled) {
-            settled = true;
-            clearTimeout(timeout);
-            if (!res?.ok) destroyPeer();
-            cb?.(res);
-          }
-        });
-        conn.send({
-          kind: "action",
-          event: "join_room",
-          payload: {
-            code,
-            playerName: payload.playerName,
-            playerColor: payload.playerColor,
-            audience: payload.audience || "adult",
-            token: payload.token || null
-          },
-          reqId
-        });
+        flushQueue(conn);
+        sendJoin(conn);
       });
+
+      // Fallback in case the underlying DataChannel opens with a slight delay
+      if (conn.open) {
+        mode = "guest";
+        sendJoin(conn);
+      }
 
       conn.on("data", (msg) => {
         if (!msg) return;
@@ -283,7 +376,7 @@ export function createNetClient() {
           settled = true;
           clearTimeout(timeout);
           destroyPeer();
-          cb?.({ ok: false, error: "Connexion au salon impossible." });
+          cb?.({ ok: false, error: "Connexion au salon impossible. Réessayez." });
         }
       });
     });
@@ -296,8 +389,8 @@ export function createNetClient() {
         cb?.({
           ok: false,
           error: err?.type === "peer-unavailable"
-            ? "Salon introuvable (code invalide ou hôte déconnecté)."
-            : `Erreur réseau : ${err?.type || err?.message || "inconnue"}`
+            ? "Salon introuvable : vérifiez le code et que l'hôte est en ligne."
+            : `Erreur de connexion (${err?.type || err?.message || "inconnue"}).`
         });
       }
     });
@@ -325,14 +418,13 @@ export function createNetClient() {
       return;
     }
 
-    if (mode === "guest" && hostConn && hostConn.open) {
+    if (mode === "guest" && hostConn) {
       const reqId = typeof cb === "function" ? `req-${++reqCounter}` : null;
       if (reqId) pendingCbs.set(reqId, cb);
-      hostConn.send({ kind: "action", event, payload, reqId });
+      safeSend(hostConn, { kind: "action", event, payload, reqId });
     }
   }
 
-  // Trigger async "connect" once ready (matching Socket.IO behavior)
   queueMicrotask(() => trigger("connect"));
 
   return {

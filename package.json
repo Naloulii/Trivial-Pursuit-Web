@@ -1,13 +1,14 @@
 {
   "name": "trivial-pursuit-3d",
-  "version": "2.0.0",
-  "description": "Trivial Pursuit 3D multijoueur en ligne (100% GitHub Pages / WebRTC P2P) avec 180 cartes françaises",
+  "version": "3.0.0",
+  "description": "Trivial Pursuit multijoueur en ligne (Express + Socket.IO / Render) avec plateau 3D et 1008 questions françaises",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
   }
 }

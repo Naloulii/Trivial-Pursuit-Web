@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: trivial-pursuit
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health

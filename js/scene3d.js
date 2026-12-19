@@ -159,9 +159,7 @@ function createInnerBoardTexture(themeKey, categoriesList) {
 
   const baseColor = themeKey === "casino"
     ? "#2C4227"
-    : themeKey === "wood"
-      ? "#F0DFCD"
-      : "#EEF4FB";
+    : "#FFFFFF";
   ctx.fillStyle = baseColor;
   ctx.fillRect(0, 0, size, size);
 
@@ -320,26 +318,37 @@ function createInnerBoardTexture(themeKey, categoriesList) {
     ctx.restore();
   }
 
+  // Exact parallel-border geometry so the white gap matches the straight spoke tiles everywhere
+  // Spoke half-width is 0.83 world units; d = 1.09 gives a constant 0.26 world-unit white margin.
+  const spokeOffset = 1.09;
+  const rInWorld = 3.24;
+  const rOutWorld = 10.32;
+  const innerR = worldToPx(rInWorld);
+  const outerR = worldToPx(rOutWorld);
+  const midR = worldToPx(6.7);
+  const deltaIn = Math.asin(spokeOffset / rInWorld);
+  const deltaOut = Math.asin(spokeOffset / rOutWorld);
+
   for (let s = 0; s < 6; s++) {
     const cat = cats[s] || DEFAULT_CATEGORIES[s];
     const centerDeg = s * 60 - 60;
     const centerRad = degToRad(centerDeg);
-    const halfSpan = degToRad(21.2);
-    const a0 = centerRad - halfSpan;
-    const a1 = centerRad + halfSpan;
-    const innerR = worldToPx(3.45);
-    const outerR = worldToPx(10.08);
-    const midR = worldToPx(6.55);
+    const aLeft = degToRad(s * 60 - 90);
+    const aRight = degToRad((s + 1) * 60 - 90);
+    const a0Out = aLeft + deltaOut;
+    const a1Out = aRight - deltaOut;
+    const a0In = aLeft + deltaIn;
+    const a1In = aRight - deltaIn;
 
     const isBright = getContrastTextColor(cat.color) === "#0f172a";
     const motifCol = isBright ? "rgba(15, 23, 42, 0.24)" : "rgba(255, 255, 255, 0.38)";
     const labelCol = isBright ? "#1f2937" : "#ffffff";
 
-    // Draw clipped colored pie wedge
+    // Draw clipped colored pie wedge with straight sides strictly parallel to adjacent spokes
     ctx.save();
     ctx.beginPath();
-    ctx.arc(0, 0, outerR, a0, a1);
-    ctx.arc(0, 0, innerR, a1, a0, true);
+    ctx.arc(0, 0, outerR, a0Out, a1Out);
+    ctx.arc(0, 0, innerR, a1In, a0In, true);
     ctx.closePath();
 
     const wGrad = ctx.createRadialGradient(
@@ -373,8 +382,8 @@ function createInnerBoardTexture(themeKey, categoriesList) {
     // Duotone illustration watermark inside wedge
     drawDuotoneMotif(
       s,
-      Math.cos(centerRad) * worldToPx(6.45),
-      Math.sin(centerRad) * worldToPx(6.45),
+      Math.cos(centerRad) * worldToPx(6.7),
+      Math.sin(centerRad) * worldToPx(6.7),
       worldToPx(1.85),
       motifCol
     );
@@ -385,7 +394,7 @@ function createInnerBoardTexture(themeKey, categoriesList) {
     const fontSize = catName.length > 14 ? 22 : catName.length > 10 ? 25 : 28;
     drawArcText(
       catName,
-      worldToPx(9.12),
+      worldToPx(9.35),
       centerRad,
       0.56,
       fontSize,
@@ -395,15 +404,17 @@ function createInnerBoardTexture(themeKey, categoriesList) {
 
     ctx.restore();
 
-    // Crisp white border framing each colored category wedge
-    ctx.strokeStyle = "#FFFFFF";
-    ctx.lineWidth = 6.5;
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.arc(0, 0, outerR, a0, a1);
-    ctx.arc(0, 0, innerR, a1, a0, true);
-    ctx.closePath();
-    ctx.stroke();
+    // On dark casino felt, add a crisp uniform white border around each wedge
+    if (themeKey === "casino") {
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 6.5;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, a0Out, a1Out);
+      ctx.arc(0, 0, innerR, a1In, a0In, true);
+      ctx.closePath();
+      ctx.stroke();
+    }
   }
 
   ctx.restore();

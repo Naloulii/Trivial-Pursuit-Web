@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Trivial Pursuit 3D — Multijoueur en ligne</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three/build/three.module.js",
-        "three/addons/": "/vendor/three/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.172.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.172.0/examples/jsm/"
       }
     }
   </script>
@@ -53,6 +53,9 @@
           <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-create-online">
             Créer un salon en ligne
           </button>
+          <p class="muted-note center" style="margin: 8px 0 0; font-size: 0.76rem;">
+            Multijoueur P2P (WebRTC) : l'hôte doit garder son onglet ouvert pendant la partie.
+          </p>
 
           <div class="divider"><span>ou rejoindre un salon existant</span></div>
 
@@ -160,6 +163,14 @@
 
     <!-- Bottom Floating Action Bar (Die Roll / Status Prompt) -->
     <div class="hud-bottom">
+      <div id="order-roll-panel" class="order-roll-panel hidden">
+        <div class="order-roll-header">
+          <span>🎲 Tirage au dé — Ordre de jeu</span>
+          <span class="order-round-badge hidden" id="order-round-badge">Départage</span>
+        </div>
+        <div id="order-roll-list" class="order-roll-list"></div>
+      </div>
+
       <div id="hud-notice" class="hud-notice hidden"></div>
 
       <div class="hud-action-pill" id="hud-action-pill">
@@ -268,6 +279,89 @@
   </div>
 
   <!-- ===================================================================
+       DUEL SETUP MODAL
+       =================================================================== -->
+  <div id="duel-setup-modal" class="modal-backdrop">
+    <div class="modal duel-modal">
+      <div class="modal-header">
+        <h2 id="duel-setup-title">⚔️ Case Duel !</h2>
+      </div>
+      <p class="muted-note" id="duel-setup-sub">Choisissez votre adversaire puis la catégorie du duel.</p>
+
+      <div class="duel-section-label">1. Adversaire</div>
+      <div id="duel-opponent-grid" class="duel-opponent-grid"></div>
+
+      <div class="duel-section-label" style="margin-top: 14px;">2. Catégorie (★ = vol de camembert possible)</div>
+      <div id="duel-cat-grid" class="cat-picker-grid"></div>
+
+      <div class="modal-footer" style="justify-content: space-between;">
+        <span class="muted-note" id="duel-stake-note" style="margin: 0;"></span>
+        <button type="button" class="btn btn-primary" id="btn-launch-duel" disabled>Lancer le duel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
+       DUEL CARD MODAL (Simultaneous QCM / Oral / Local Manual)
+       =================================================================== -->
+  <div id="duel-card-modal" class="modal-backdrop">
+    <div class="modal duel-card-modal">
+      <div class="duel-vs-bar" id="duel-vs-bar">
+        <div class="duel-fighter" id="duel-fighter-c">
+          <span class="duel-fighter-dot" id="duel-dot-c"></span>
+          <span class="duel-fighter-name" id="duel-name-c">A</span>
+          <span class="duel-status-pill" id="duel-status-c">…</span>
+        </div>
+        <div class="duel-vs-badge">VS</div>
+        <div class="duel-fighter right" id="duel-fighter-o">
+          <span class="duel-status-pill" id="duel-status-o">…</span>
+          <span class="duel-fighter-name" id="duel-name-o">B</span>
+          <span class="duel-fighter-dot" id="duel-dot-o"></span>
+        </div>
+      </div>
+
+      <div class="duel-cat-strip" id="duel-cat-strip">
+        <span id="duel-cat-label">Catégorie</span>
+        <span class="duel-turn-badge" id="duel-turn-badge">Question 1/2</span>
+        <span class="duel-steal-pill hidden" id="duel-steal-pill">★ Vol de camembert en jeu</span>
+      </div>
+
+      <div class="card-timer-bar-wrap hidden" id="duel-timer-wrap">
+        <div class="card-timer-bar" id="duel-timer-bar"></div>
+      </div>
+
+      <div class="card-body">
+        <div class="card-question" id="duel-question">Question ?</div>
+
+        <!-- Simultaneous QCM -->
+        <div class="card-choices" id="duel-choices"></div>
+        <div id="duel-wait-hint" class="muted-note center hidden"></div>
+
+        <!-- Oral validation for current duelist -->
+        <div class="card-oral hidden" id="duel-manual">
+          <div class="oral-answer-box hidden" id="duel-oral-answer-box">
+            <div class="tiny-label">RÉPONSE</div>
+            <div class="oral-answer-text" id="duel-oral-answer-text"></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="btn-duel-reveal">
+            Révéler la réponse
+          </button>
+          <div class="oral-validate-row hidden" id="duel-manual-btns">
+            <button type="button" class="btn btn-success" id="btn-duel-oral-right">Bonne réponse</button>
+            <button type="button" class="btn btn-danger" id="btn-duel-oral-wrong">Mauvaise réponse</button>
+          </div>
+        </div>
+
+        <!-- Duel Result Feedback -->
+        <div class="card-feedback hidden" id="duel-feedback">
+          <div class="feedback-headline" id="duel-feedback-headline"></div>
+          <div class="feedback-info" id="duel-feedback-info"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================
        COLORS & CATEGORIES MODAL
        =================================================================== -->
   <div id="colors-modal" class="modal-backdrop">
@@ -304,7 +398,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/socket.io/socket.io.js"></script>
-  <script type="module" src="/js/main.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

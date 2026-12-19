@@ -1,4 +1,4 @@
-import { getContrastTextColor } from "/shared/board.js";
+import { getContrastTextColor } from "../shared/board.js";
 
 const LETTERS = ["A", "B", "C", "D"];
 

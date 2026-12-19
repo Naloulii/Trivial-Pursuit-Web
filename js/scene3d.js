@@ -6,7 +6,7 @@ import {
   createBoardGraph,
   degToRad,
   polarXZ
-} from "/shared/board.js";
+} from "../shared/board.js";
 
 const DIE_ROTATIONS = {
   1: { x: 0, y: 0, z: 0 },
@@ -49,6 +49,64 @@ function createRollAgainTexture() {
     ctx.arc(x, y, 16, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createDuelTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 16, size / 2, size / 2, size * 0.65);
+  grad.addColorStop(0, "#9333ea");
+  grad.addColorStop(1, "#4c1d95");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = 12;
+  roundRect(ctx, 18, 18, size - 36, size - 36, 36);
+  ctx.stroke();
+
+  // Crossed swords icon
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  for (const angle of [-Math.PI / 4, Math.PI / 4]) {
+    ctx.save();
+    ctx.rotate(angle);
+    // Blade
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.moveTo(0, 44);
+    ctx.lineTo(0, -68);
+    ctx.stroke();
+    // Crossguard
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(-26, 26);
+    ctx.lineTo(26, 26);
+    ctx.stroke();
+    // Handle
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(0, 32);
+    ctx.lineTo(0, 62);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -353,6 +411,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   const pickableMeshes = [];
   const centerWedgeMeshes = [];
   const rollAgainTex = createRollAgainTexture();
+  const duelTex = createDuelTexture();
   const starGeo = buildStarGeometry(0.68, 0.3, 5, 0.14);
 
   const { RING_COUNT, SPOKE_COUNT, SPOKE_LEN, HUB_RADIUS } = BOARD_CONSTANTS;
@@ -360,7 +419,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   // Outer Ring (42 extruded annular sectors)
   for (let k = 0; k < RING_COUNT; k++) {
     const node = BOARD[`ring-${k}`];
-    const height = node.isHQ ? 0.42 : 0.26;
+    const height = node.isHQ ? 0.42 : node.type === "duel" ? 0.32 : 0.26;
     const gap = 0.32;
     const geo = buildRingSectorGeometry(node.rIn, node.rOut, node.aStart + gap, node.aEnd - gap, height);
 
@@ -370,15 +429,21 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
           roughness: 0.4,
           metalness: 0.1
         })
-      : new THREE.MeshStandardMaterial({
-          color: categories[node.colorIndex].color,
-          roughness: node.isHQ ? 0.3 : 0.38,
-          metalness: node.isHQ ? 0.22 : 0.1
-        });
+      : node.type === "duel"
+        ? new THREE.MeshStandardMaterial({
+            color: "#7c3aed",
+            roughness: 0.3,
+            metalness: 0.32
+          })
+        : new THREE.MeshStandardMaterial({
+            color: categories[node.colorIndex].color,
+            roughness: node.isHQ ? 0.3 : 0.38,
+            metalness: node.isHQ ? 0.22 : 0.1
+          });
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = Math.PI / 2;
-    const topY = node.isHQ ? 0.72 : 0.56;
+    const topY = node.isHQ ? 0.72 : node.type === "duel" ? 0.62 : 0.56;
     mesh.position.y = topY;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -397,6 +462,19 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
       );
       iconPlane.position.set(node.x, topY + 0.05, node.z);
       iconPlane.rotation.y = -degToRad(node.angle);
+      boardGroup.add(iconPlane);
+    } else if (node.type === "duel") {
+      const iconPlane = new THREE.Mesh(
+        new THREE.BoxGeometry(1.12, 0.06, 1.12),
+        new THREE.MeshStandardMaterial({
+          map: duelTex,
+          roughness: 0.28,
+          metalness: 0.2
+        })
+      );
+      iconPlane.position.set(node.x, topY + 0.055, node.z);
+      iconPlane.rotation.y = -degToRad(node.angle);
+      iconPlane.castShadow = true;
       boardGroup.add(iconPlane);
     } else if (node.isHQ) {
       const star = new THREE.Mesh(starGeo, goldMat);
@@ -612,6 +690,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     if (!node) return 0.56;
     if (node.type === "center") return 0.72;
     if (node.isHQ) return 0.76;
+    if (node.type === "duel") return 0.66;
     if (node.id.startsWith("spoke-")) return 0.52;
     return 0.6;
   }

@@ -2,18 +2,19 @@ import {
   DEFAULT_CATEGORIES,
   THEME_PRESETS,
   getContrastTextColor
-} from "/shared/board.js";
-import { createBoardScene } from "/js/scene3d.js";
-import { createCardController } from "/js/card.js";
+} from "../shared/board.js";
+import { createBoardScene } from "./scene3d.js";
+import { createCardController } from "./card.js";
+import { createNetClient } from "./net.js";
 
 const SESSION_KEY = "tp3d_session";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // ============================================================
-// State & Socket Setup
+// State & Network Setup (PeerJS WebRTC P2P + Local)
 // ============================================================
 
-const socket = io();
+const socket = createNetClient();
 let roomState = null;
 let myPlayerId = null;
 let myToken = null;
@@ -28,9 +29,9 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
-function saveSession(code, playerId, token) {
+function saveSession(code, playerId, token, isGuest = false) {
   try {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, token }));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ code, playerId, token, isGuest }));
   } catch {
     // Ignore storage issues
   }
@@ -67,6 +68,57 @@ function canControlTurn() {
   if (!roomState || !act || act.isBot) return false;
   if (roomState.mode === "local") return isHost();
   return act.id === myPlayerId;
+}
+
+function canControlOrderRoll() {
+  if (!roomState || roomState.phase !== "ORDER_ROLL" || !roomState.orderState || roomState.orderState.summary) {
+    return false;
+  }
+  const pid = roomState.orderState.currentPlayerId;
+  const p = roomState.players.find((x) => x.id === pid);
+  if (!p || p.isBot) return false;
+  if (roomState.mode === "local") return isHost();
+  return p.id === myPlayerId;
+}
+
+function canControlDuelSetup() {
+  if (!roomState || roomState.phase !== "DUEL_SETUP" || !roomState.duel) return false;
+  const c = roomState.players.find((x) => x.id === roomState.duel.challengerId);
+  if (!c || c.isBot) return false;
+  if (roomState.mode === "local") return isHost();
+  return c.id === myPlayerId;
+}
+
+let selectedDuelOpponentId = null;
+let selectedDuelCategoryIndex = null;
+let duelTimerInterval = null;
+let duelLocalSubmitted = false;
+let lastDuelCardId = null;
+
+function stopDuelTimer() {
+  if (duelTimerInterval) {
+    clearInterval(duelTimerInterval);
+    duelTimerInterval = null;
+  }
+}
+
+function startDuelTimer(deadline, durationSeconds) {
+  stopDuelTimer();
+  const wrap = document.getElementById("duel-timer-wrap");
+  const bar = document.getElementById("duel-timer-bar");
+  if (!deadline || !durationSeconds) {
+    wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+  const totalMs = durationSeconds * 1000;
+  const tick = () => {
+    const rem = Math.max(0, deadline - Date.now());
+    bar.style.width = `${Math.max(0, Math.min(100, (rem / totalMs) * 100)).toFixed(1)}%`;
+    if (rem <= 0) stopDuelTimer();
+  };
+  tick();
+  duelTimerInterval = setInterval(tick, 100);
 }
 
 function wedgeCount(player) {
@@ -198,16 +250,23 @@ if (urlRoom) {
 
 function createRoom(mode) {
   clearLobbyError();
+  const btn = document.getElementById(mode === "online" ? "btn-create-online" : "btn-create-local");
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  if (mode === "online") btn.textContent = "Connexion P2P…";
+
   const playerName = document.getElementById("input-player-name").value.trim() || "Joueur 1";
   const playerColor = document.getElementById("input-player-color").value;
   socket.emit("create_room", { playerName, playerColor, mode }, (res) => {
+    btn.disabled = false;
+    btn.textContent = prevLabel;
     if (!res || !res.ok) {
       showLobbyError(res?.error || "Impossible de créer le salon.");
       return;
     }
     myPlayerId = res.playerId;
     myToken = res.token;
-    saveSession(res.code, res.playerId, res.token);
+    saveSession(res.code, res.playerId, res.token, false);
     if (mode === "online") {
       history.replaceState(null, "", `?room=${res.code}`);
     }
@@ -223,9 +282,16 @@ function joinRoom(code, token = null) {
     showLobbyError("Entrez un code de salon valide.");
     return;
   }
+  const btn = document.getElementById("btn-join-online");
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Connexion…";
+
   const playerName = document.getElementById("input-player-name").value.trim() || "Joueur";
   const playerColor = document.getElementById("input-player-color").value;
   socket.emit("join_room", { code: cleanCode, playerName, playerColor, token }, (res) => {
+    btn.disabled = false;
+    btn.textContent = prevLabel;
     if (!res || !res.ok) {
       if (token) clearSession();
       showLobbyError(res?.error || "Impossible de rejoindre ce salon.");
@@ -233,7 +299,7 @@ function joinRoom(code, token = null) {
     }
     myPlayerId = res.playerId;
     myToken = res.token;
-    saveSession(res.code, res.playerId, res.token);
+    saveSession(res.code, res.playerId, res.token, true);
     history.replaceState(null, "", `?room=${res.code}`);
     roomState = res.state;
     renderAll();
@@ -313,8 +379,33 @@ document.getElementById("select-timer").addEventListener("change", (e) => {
 // ============================================================
 
 document.getElementById("btn-roll-dice").addEventListener("click", () => {
-  if (!roomState || roomState.phase !== "ROLL" || !canControlTurn()) return;
-  socket.emit("roll_dice");
+  if (!roomState) return;
+  if (roomState.phase === "ORDER_ROLL" && canControlOrderRoll()) {
+    socket.emit("roll_dice");
+    return;
+  }
+  if (roomState.phase === "ROLL" && canControlTurn()) {
+    socket.emit("roll_dice");
+  }
+});
+
+document.getElementById("btn-launch-duel").addEventListener("click", () => {
+  if (!roomState || roomState.phase !== "DUEL_SETUP" || !canControlDuelSetup()) return;
+  if (!selectedDuelOpponentId || selectedDuelCategoryIndex === null) return;
+  socket.emit("start_duel", {
+    opponentId: selectedDuelOpponentId,
+    categoryIndex: selectedDuelCategoryIndex
+  });
+});
+
+document.getElementById("btn-duel-reveal").addEventListener("click", () => {
+  socket.emit("reveal_duel_oral");
+});
+document.getElementById("btn-duel-oral-right").addEventListener("click", () => {
+  socket.emit("resolve_duel_oral", { correct: true });
+});
+document.getElementById("btn-duel-oral-wrong").addEventListener("click", () => {
+  socket.emit("resolve_duel_oral", { correct: false });
 });
 
 document.getElementById("btn-skip-turn").addEventListener("click", () => {
@@ -462,9 +553,14 @@ document.addEventListener("keydown", (e) => {
     closeColorsModal();
     return;
   }
-  if (e.code === "Space" && roomState && roomState.phase === "ROLL" && canControlTurn()) {
-    e.preventDefault();
-    socket.emit("roll_dice");
+  if (e.code === "Space" && roomState) {
+    if (roomState.phase === "ORDER_ROLL" && canControlOrderRoll()) {
+      e.preventDefault();
+      socket.emit("roll_dice");
+    } else if (roomState.phase === "ROLL" && canControlTurn()) {
+      e.preventDefault();
+      socket.emit("roll_dice");
+    }
   }
 });
 
@@ -588,7 +684,17 @@ function renderHUD() {
   const turnText = document.getElementById("hud-turn-text");
   if (act) {
     turnDot.style.background = act.color;
-    if (roomState.phase === "ROLL") {
+    if (roomState.phase === "ORDER_ROLL") {
+      const os = roomState.orderState;
+      const roller = os ? roomState.players.find((p) => p.id === os.currentPlayerId) : null;
+      if (os?.summary) {
+        turnText.textContent = `${roomState.players[0].name} commence la partie !`;
+      } else if (canControlOrderRoll()) {
+        turnText.textContent = `Ordre de jeu : à vous de lancer (${roller?.name || act.name}) !`;
+      } else {
+        turnText.textContent = `Ordre de jeu : ${roller?.name || act.name} lance le dé…`;
+      }
+    } else if (roomState.phase === "ROLL") {
       turnText.textContent = mine
         ? `À vous de lancer le dé (${act.name}) !`
         : `Tour de ${act.name} — lancer du dé…`;
@@ -596,6 +702,10 @@ function renderHUD() {
       turnText.textContent = mine
         ? `${act.name} : avancez de ${roomState.lastRoll} case${roomState.lastRoll > 1 ? "s" : ""}`
         : `${act.name} choisit une case (${roomState.lastRoll})…`;
+    } else if (roomState.phase === "DUEL_SETUP") {
+      turnText.textContent = `⚔️ Case Duel ! ${act.name} choisit son adversaire…`;
+    } else if (roomState.phase === "DUEL_CARD") {
+      turnText.textContent = `⚔️ Duel en cours !`;
     } else if (roomState.phase === "CHOOSE_CATEGORY") {
       turnText.textContent = `${act.name} choisit une catégorie au centre`;
     } else if (roomState.phase === "CARD") {
@@ -606,9 +716,12 @@ function renderHUD() {
     }
   }
 
+  // Order Roll Panel
+  renderOrderRollPanel();
+
   // Notice pill
   const noticeEl = document.getElementById("hud-notice");
-  if (roomState.notice && roomState.phase !== "CARD") {
+  if (roomState.notice && roomState.phase !== "CARD" && roomState.phase !== "DUEL_CARD" && roomState.phase !== "ORDER_ROLL") {
     noticeEl.textContent = roomState.notice;
     noticeEl.classList.remove("hidden");
   } else {
@@ -618,14 +731,29 @@ function renderHUD() {
   // Mini die + Roll button
   document.getElementById("mini-die").textContent = String(roomState.lastRoll || lastRollDisplay || 1);
   const rollBtn = document.getElementById("btn-roll-dice");
-  rollBtn.disabled = !(roomState.phase === "ROLL" && mine);
-  rollBtn.innerHTML = roomState.phase === "ROLL" && mine
-    ? `Lancer le dé <kbd>Espace</kbd>`
-    : roomState.phase === "MOVE" && mine
-      ? `Cliquez une case brillante`
-      : act?.isBot
-        ? `${act.name} joue…`
-        : `Tour de ${act ? act.name : "…"}`;
+  const canRollNow =
+    (roomState.phase === "ORDER_ROLL" && canControlOrderRoll()) ||
+    (roomState.phase === "ROLL" && mine);
+  rollBtn.disabled = !canRollNow;
+  if (roomState.phase === "ORDER_ROLL") {
+    rollBtn.innerHTML = canRollNow
+      ? `Tirer au dé <kbd>Espace</kbd>`
+      : roomState.orderState?.summary
+        ? `Ordre défini !`
+        : `Tirage en cours…`;
+  } else {
+    rollBtn.innerHTML = canRollNow
+      ? `Lancer le dé <kbd>Espace</kbd>`
+      : roomState.phase === "MOVE" && mine
+        ? `Cliquez une case brillante`
+        : roomState.phase === "DUEL_SETUP"
+          ? `Préparation du duel…`
+          : roomState.phase === "DUEL_CARD"
+            ? `⚔️ Duel en cours…`
+            : act?.isBot
+              ? `${act.name} joue…`
+              : `Tour de ${act ? act.name : "…"}`;
+  }
 
   const skipBtn = document.getElementById("btn-skip-turn");
   skipBtn.classList.toggle("hidden", !(host && roomState.phase !== "VICTORY"));
@@ -690,6 +818,22 @@ function renderHUD() {
     item.appendChild(span);
     legend.appendChild(item);
   });
+  // Special tiles legend
+  [
+    { label: "Duel (vol de camembert)", color: "#7c3aed" },
+    { label: "Rejouer", color: "#e2e8f0" }
+  ].forEach((sp) => {
+    const item = document.createElement("div");
+    item.className = "hud-legend-item";
+    const dot = document.createElement("span");
+    dot.className = "hud-legend-dot";
+    dot.style.background = sp.color;
+    const span = document.createElement("span");
+    span.textContent = sp.label;
+    item.appendChild(dot);
+    item.appendChild(span);
+    legend.appendChild(item);
+  });
 
   // Chat / Event Log
   const chatBox = document.getElementById("chat-messages");
@@ -749,6 +893,310 @@ function renderCenterCategoryModal() {
   modal.classList.add("open");
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderOrderRollPanel() {
+  const panel = document.getElementById("order-roll-panel");
+  const list = document.getElementById("order-roll-list");
+  const badge = document.getElementById("order-round-badge");
+
+  if (!roomState || roomState.phase !== "ORDER_ROLL" || !roomState.orderState) {
+    panel.classList.add("hidden");
+    return;
+  }
+
+  panel.classList.remove("hidden");
+  const os = roomState.orderState;
+  badge.classList.toggle("hidden", os.round <= 1 || Boolean(os.summary));
+  if (os.round > 1) {
+    badge.textContent = `Départage #${os.round - 1}`;
+  }
+
+  list.innerHTML = "";
+  if (os.summary) {
+    os.summary.forEach((s) => {
+      const row = document.createElement("div");
+      row.className = `order-roll-row ${s.rank === 1 ? "active" : ""}`;
+      row.innerHTML = `
+        <span class="order-roll-rank">${s.rank}.</span>
+        <span class="order-roll-dot" style="background:${s.color}"></span>
+        <span class="order-roll-name">${escapeHtml(s.name)}</span>
+        <span class="order-roll-val rolled">${s.tiebreak ? `${s.roll} (+${s.tiebreak})` : s.roll}</span>
+      `;
+      list.appendChild(row);
+    });
+    return;
+  }
+
+  roomState.players.forEach((p) => {
+    const isCurrent = p.id === os.currentPlayerId;
+    const isCandidate = os.candidates.includes(p.id);
+    const val = os.round === 1 ? os.rolls[p.id] : os.rolls[p.id] ?? os.round1Rolls[p.id];
+    const hasRolledThisRound = os.rolls[p.id] !== undefined;
+
+    const row = document.createElement("div");
+    row.className = `order-roll-row ${isCurrent ? "active" : ""}`;
+    row.innerHTML = `
+      <span class="order-roll-rank">${isCurrent ? "▶" : isCandidate ? "•" : ""}</span>
+      <span class="order-roll-dot" style="background:${p.color}"></span>
+      <span class="order-roll-name">${escapeHtml(p.name)}${p.isBot ? " 🤖" : ""}</span>
+      <span class="order-roll-val ${hasRolledThisRound ? "rolled" : ""}">${val !== undefined ? val : "—"}</span>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renderDuelSetupModal() {
+  const modal = document.getElementById("duel-setup-modal");
+  if (!roomState || roomState.phase !== "DUEL_SETUP" || !roomState.duel) {
+    modal.classList.remove("open");
+    selectedDuelOpponentId = null;
+    selectedDuelCategoryIndex = null;
+    return;
+  }
+
+  const challenger = roomState.players.find((p) => p.id === roomState.duel.challengerId);
+  const canPick = canControlDuelSetup();
+  const opponents = roomState.players.filter((p) => p.id !== roomState.duel.challengerId);
+
+  if (!selectedDuelOpponentId || !opponents.some((o) => o.id === selectedDuelOpponentId)) {
+    selectedDuelOpponentId = opponents[0]?.id || null;
+  }
+
+  document.getElementById("duel-setup-title").textContent = `⚔️ Duel — ${challenger ? challenger.name : "Joueur"}`;
+  document.getElementById("duel-setup-sub").textContent = canPick
+    ? "Choisissez votre adversaire et la catégorie de la question."
+    : `En attente du choix de ${challenger ? challenger.name : "…"}.`;
+
+  const oppGrid = document.getElementById("duel-opponent-grid");
+  oppGrid.innerHTML = "";
+  opponents.forEach((opp) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `duel-opp-btn ${opp.id === selectedDuelOpponentId ? "selected" : ""}`;
+    btn.disabled = !canPick;
+    btn.innerHTML = `<span class="order-roll-dot" style="background:${opp.color}"></span><span>${escapeHtml(opp.name)}${opp.isBot ? " 🤖" : ""}</span>`;
+    btn.addEventListener("click", () => {
+      selectedDuelOpponentId = opp.id;
+      renderDuelSetupModal();
+    });
+    oppGrid.appendChild(btn);
+  });
+
+  const selectedOpp = opponents.find((o) => o.id === selectedDuelOpponentId);
+  const catGrid = document.getElementById("duel-cat-grid");
+  catGrid.innerHTML = "";
+  roomState.categories.forEach((cat, idx) => {
+    const canSteal = Boolean(
+      selectedOpp && challenger && selectedOpp.wedges[idx] && !challenger.wedges[idx]
+    );
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `cat-pick-card ${idx === selectedDuelCategoryIndex ? "selected" : ""}`;
+    btn.style.background = cat.color;
+    btn.style.color = getContrastTextColor(cat.color);
+    btn.disabled = !canPick;
+    btn.textContent = canSteal ? `★ ${cat.name}` : cat.name;
+    btn.addEventListener("click", () => {
+      selectedDuelCategoryIndex = idx;
+      renderDuelSetupModal();
+    });
+    catGrid.appendChild(btn);
+  });
+
+  const stakeNote = document.getElementById("duel-stake-note");
+  if (selectedOpp && challenger && selectedDuelCategoryIndex !== null) {
+    const steal = selectedOpp.wedges[selectedDuelCategoryIndex] && !challenger.wedges[selectedDuelCategoryIndex];
+    stakeNote.textContent = steal
+      ? `★ Vol du camembert « ${roomState.categories[selectedDuelCategoryIndex].name} » en jeu !`
+      : "Le gagnant prend ou conserve la main.";
+  } else {
+    stakeNote.textContent = "";
+  }
+
+  const launchBtn = document.getElementById("btn-launch-duel");
+  launchBtn.disabled = !(canPick && selectedDuelOpponentId && selectedDuelCategoryIndex !== null);
+  launchBtn.classList.toggle("hidden", !canPick);
+  modal.classList.add("open");
+}
+
+function canControlDuelTurn() {
+  if (!roomState || roomState.phase !== "DUEL_CARD" || !roomState.duel) return false;
+  const duel = roomState.duel;
+  const currentId = duel.turn === "challenger" ? duel.challengerId : duel.opponentId;
+  const p = roomState.players.find((x) => x.id === currentId);
+  if (!p || p.isBot) return false;
+  if (roomState.mode === "local") return isHost();
+  return p.id === myPlayerId;
+}
+
+function renderDuelCardModal() {
+  const modal = document.getElementById("duel-card-modal");
+  const duel = roomState?.duel;
+  if (!roomState || roomState.phase !== "DUEL_CARD" || !duel || !duel.card) {
+    stopDuelTimer();
+    lastDuelCardId = null;
+    duelLocalSubmitted = false;
+    modal.classList.remove("open");
+    return;
+  }
+
+  const challenger = roomState.players.find((p) => p.id === duel.challengerId);
+  const opponent = roomState.players.find((p) => p.id === duel.opponentId);
+  const currentFighter = duel.turn === "challenger" ? challenger : opponent;
+  const cat = roomState.categories[duel.categoryIndex] || { name: "Duel", color: "#7c3aed" };
+  const turnKey = `${duel.round}-${duel.turn}-${duel.card.id}`;
+  if (lastDuelCardId !== turnKey) {
+    lastDuelCardId = turnKey;
+    duelLocalSubmitted = false;
+  }
+
+  // Fighters bar
+  document.getElementById("duel-dot-c").style.background = challenger?.color || "#fff";
+  document.getElementById("duel-name-c").textContent = challenger?.name || "A";
+  document.getElementById("duel-dot-o").style.background = opponent?.color || "#fff";
+  document.getElementById("duel-name-o").textContent = opponent?.name || "B";
+
+  document.getElementById("duel-fighter-c").classList.toggle("active", !duel.result && duel.turn === "challenger");
+  document.getElementById("duel-fighter-o").classList.toggle("active", !duel.result && duel.turn === "opponent");
+
+  const statusC = document.getElementById("duel-status-c");
+  const statusO = document.getElementById("duel-status-o");
+  const updateFighterStatus = (el, role) => {
+    el.classList.remove("ready", "ko");
+    const sc = duel.scores ? duel.scores[role] : null;
+    if (sc === true) {
+      el.textContent = "✓ Réussi";
+      el.classList.add("ready");
+    } else if (sc === false) {
+      el.textContent = "✕ Raté";
+      el.classList.add("ko");
+    } else if (duel.turn === role) {
+      el.textContent = "À son tour";
+    } else {
+      el.textContent = "En attente";
+    }
+  };
+  updateFighterStatus(statusC, "challenger");
+  updateFighterStatus(statusO, "opponent");
+
+  const catStrip = document.getElementById("duel-cat-strip");
+  catStrip.style.background = cat.color;
+  catStrip.style.color = getContrastTextColor(cat.color);
+  document.getElementById("duel-cat-label").textContent = cat.name;
+  const qNum = duel.turn === "challenger" ? "1/2" : "2/2";
+  document.getElementById("duel-turn-badge").textContent = duel.round > 1
+    ? `Mort subite #${duel.round - 1} · Question ${qNum}`
+    : `Tour de ${currentFighter?.name || "…"} · Question ${qNum}`;
+  document.getElementById("duel-steal-pill").classList.toggle("hidden", !duel.stealPossible);
+
+  document.getElementById("duel-question").textContent = duel.card.q;
+
+  const choicesEl = document.getElementById("duel-choices");
+  const manualEl = document.getElementById("duel-manual");
+  const waitHint = document.getElementById("duel-wait-hint");
+  const fbEl = document.getElementById("duel-feedback");
+  const canAnswer = canControlDuelTurn();
+
+  if (duel.answerMode === "oral") {
+    stopDuelTimer();
+    document.getElementById("duel-timer-wrap").classList.add("hidden");
+    choicesEl.classList.add("hidden");
+    waitHint.classList.add("hidden");
+    manualEl.classList.remove("hidden");
+
+    const canMod = isHost() || canAnswer;
+    document.getElementById("duel-oral-answer-box").classList.toggle("hidden", !duel.revealed);
+    document.getElementById("btn-duel-reveal").classList.toggle("hidden", duel.revealed || !canMod);
+    document.getElementById("duel-manual-btns").classList.toggle("hidden", !duel.revealed || Boolean(duel.result) || !canMod);
+
+    if (duel.revealed && duel.card.correctIndex !== null) {
+      document.getElementById("duel-oral-answer-text").textContent = duel.card.choices[duel.card.correctIndex];
+    }
+  } else {
+    manualEl.classList.add("hidden");
+    choicesEl.classList.remove("hidden");
+
+    if (!duel.revealed) {
+      startDuelTimer(duel.deadline, duel.durationSeconds);
+    } else {
+      stopDuelTimer();
+      document.getElementById("duel-timer-wrap").classList.add("hidden");
+    }
+
+    const activeCanClick = canAnswer && !duelLocalSubmitted && !duel.revealed;
+    const LETTERS = ["A", "B", "C", "D"];
+    choicesEl.innerHTML = "";
+    duel.card.choices.forEach((text, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn";
+      btn.disabled = !activeCanClick;
+
+      if (duel.revealed) {
+        if (idx === duel.card.correctIndex) {
+          btn.classList.add("correct");
+        } else if (idx === duel.chosenIndex && idx !== duel.card.correctIndex) {
+          btn.classList.add("wrong");
+        }
+      }
+
+      const lSpan = document.createElement("span");
+      lSpan.className = "choice-letter";
+      lSpan.textContent = LETTERS[idx] || String(idx + 1);
+      const tSpan = document.createElement("span");
+      tSpan.textContent = text;
+      btn.appendChild(lSpan);
+      btn.appendChild(tSpan);
+
+      btn.addEventListener("click", () => {
+        if (!activeCanClick) return;
+        duelLocalSubmitted = true;
+        choicesEl.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        socket.emit("submit_duel_answer", { choiceIndex: idx });
+      });
+      choicesEl.appendChild(btn);
+    });
+
+    if (!duel.revealed && !canAnswer) {
+      waitHint.textContent = currentFighter?.isBot
+        ? `${currentFighter.name} réfléchit à sa question…`
+        : `En attente de la réponse de ${currentFighter?.name || "…"}…`;
+      waitHint.classList.remove("hidden");
+    } else {
+      waitHint.classList.add("hidden");
+    }
+  }
+
+  if (duel.result) {
+    fbEl.classList.remove("hidden", "ok", "ko");
+    fbEl.classList.add(duel.result.winnerRole === "none" ? "ko" : "ok");
+    document.getElementById("duel-feedback-headline").textContent = duel.result.stolenWedge
+      ? `★ ${duel.result.winnerName} vole le camembert !`
+      : duel.result.winnerName
+        ? `🏆 ${duel.result.winnerName} remporte le duel !`
+        : "⚖️ Duel nul !";
+    document.getElementById("duel-feedback-info").textContent =
+      `${duel.result.reason}${duel.result.info ? " — " + duel.result.info : ""}`;
+  } else if (duel.revealed && duel.turnFeedback) {
+    fbEl.classList.remove("hidden", "ok", "ko");
+    fbEl.classList.add(duel.wasCorrect ? "ok" : "ko");
+    document.getElementById("duel-feedback-headline").textContent = duel.turnFeedback;
+    document.getElementById("duel-feedback-info").textContent = duel.card.info || "";
+  } else {
+    fbEl.classList.add("hidden");
+  }
+
+  modal.classList.add("open");
+}
+
 function renderVictoryModal() {
   const modal = document.getElementById("victory-modal");
   if (!roomState || roomState.phase !== "VICTORY") {
@@ -796,6 +1244,9 @@ function renderAll() {
     gameHud.classList.add("hidden");
     cardCtrl.hide();
     document.getElementById("category-modal").classList.remove("open");
+    document.getElementById("duel-setup-modal").classList.remove("open");
+    document.getElementById("duel-card-modal").classList.remove("open");
+    document.getElementById("order-roll-panel").classList.add("hidden");
     document.getElementById("victory-modal").classList.remove("open");
     renderLobbyRoom();
   } else {
@@ -803,6 +1254,8 @@ function renderAll() {
     gameHud.classList.remove("hidden");
     renderHUD();
     renderCenterCategoryModal();
+    renderDuelSetupModal();
+    renderDuelCardModal();
     renderVictoryModal();
 
     if (roomState.phase === "CARD" && roomState.activeCard) {
@@ -832,8 +1285,14 @@ socket.on("state_update", (newState) => {
   const prevPhase = roomState?.phase;
   roomState = newState;
   renderAll();
-  if (prevPhase === "LOBBY" && newState.phase === "ROLL") {
+  if (prevPhase === "LOBBY" && (newState.phase === "ORDER_ROLL" || newState.phase === "ROLL")) {
     scene3d.setCameraPreset("iso");
+  }
+});
+
+socket.on("duel_result", (res) => {
+  if (res?.stolenWedge) {
+    showToast(`⚔️ Camembert volé par ${res.winnerName} !`);
   }
 });
 
@@ -856,10 +1315,26 @@ socket.on("answer_result", (result) => {
   cardCtrl.showResult(result);
 });
 
+socket.on("host_disconnected", ({ message }) => {
+  showToast(message || "L'hôte a fermé le salon.");
+  clearSession();
+  roomState = null;
+  myPlayerId = null;
+  myToken = null;
+  cardCtrl.hide();
+  document.getElementById("victory-modal").classList.remove("open");
+  document.getElementById("category-modal").classList.remove("open");
+  document.getElementById("duel-setup-modal").classList.remove("open");
+  document.getElementById("duel-card-modal").classList.remove("open");
+  document.getElementById("order-roll-panel").classList.add("hidden");
+  history.replaceState(null, "", window.location.pathname);
+  renderAll();
+});
+
 socket.on("connect", () => {
-  // Attempt seamless reconnection if user refreshes mid-game
+  // Attempt seamless guest reconnection if user refreshes mid-game
   const saved = loadSession();
-  if (saved && saved.code && saved.token && !roomState) {
+  if (saved && saved.code && saved.token && !roomState && saved.isGuest) {
     socket.emit("join_room", { code: saved.code, token: saved.token }, (res) => {
       if (res && res.ok) {
         myPlayerId = res.playerId;

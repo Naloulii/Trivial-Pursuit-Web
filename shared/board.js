@@ -131,10 +131,26 @@ export function createBoardGraph() {
         z,
         neighbors: []
       };
-    } else if (off === 2 || off === 5) {
+    } else if (off === 2) {
       nodes[id] = {
         id,
         type: "roll_again",
+        colorIndex: null,
+        isHQ: false,
+        ringIndex: k,
+        angle,
+        aStart: angle - step / 2,
+        aEnd: angle + step / 2,
+        rIn: RING_INNER,
+        rOut: RING_OUTER,
+        x,
+        z,
+        neighbors: []
+      };
+    } else if (off === 5) {
+      nodes[id] = {
+        id,
+        type: "duel",
         colorIndex: null,
         isHQ: false,
         ringIndex: k,

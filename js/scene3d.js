@@ -50,6 +50,36 @@ const TABLE_THEMES = {
   }
 };
 
+const TABLE_THEMES_DARK = {
+  sky: {
+    bg: "#0F172A",
+    fog: "#0F172A",
+    baseColor: "#1E293B",
+    innerColor: "#162032",
+    haloColor: "#87B7E8",
+    hemiSky: "#94A3B8",
+    hemiGround: "#1E293B"
+  },
+  wood: {
+    bg: "#1A1410",
+    fog: "#1A1410",
+    baseColor: "#2B211B",
+    innerColor: "#211914",
+    haloColor: "#FF7A59",
+    hemiSky: "#E2C9B0",
+    hemiGround: "#2A1C12"
+  },
+  casino: {
+    bg: "#101D14",
+    fog: "#101D14",
+    baseColor: "#1B2A1E",
+    innerColor: "#152318",
+    haloColor: "#F3C6A5",
+    hemiSky: "#C7E0C4",
+    hemiGround: "#132215"
+  }
+};
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -64,8 +94,8 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// #1 & #19: Procedural PBR tabletop textures for the 3 ambiances
-function createTableTextures(themeKey) {
+// #1 & #19: Procedural PBR tabletop textures for the 3 ambiances (light & dark)
+function createTableTextures(themeKey, isDark = false) {
   const size = 512;
   const colorCanvas = document.createElement("canvas");
   colorCanvas.width = size;
@@ -80,35 +110,71 @@ function createTableTextures(themeKey) {
   bCtx.fillRect(0, 0, size, size);
 
   if (themeKey === "wood") {
-    ctx.fillStyle = "#D8A47B";
-    ctx.fillRect(0, 0, size, size);
-    for (let y = 0; y < size; y++) {
-      const wave = Math.sin(y * 0.05) * 14 + Math.sin(y * 0.13) * 6;
-      const tone = 186 + Math.floor(Math.sin((y + wave) * 0.09) * 18 + (Math.random() - 0.5) * 5);
-      ctx.fillStyle = `rgb(${tone + 22}, ${Math.floor(tone * 0.78)}, ${Math.floor(tone * 0.58)})`;
-      ctx.fillRect(0, y, size, 1);
+    if (isDark) {
+      ctx.fillStyle = "#3A2618";
+      ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y++) {
+        const wave = Math.sin(y * 0.05) * 14 + Math.sin(y * 0.13) * 6;
+        const tone = 58 + Math.floor(Math.sin((y + wave) * 0.09) * 12 + (Math.random() - 0.5) * 4);
+        ctx.fillStyle = `rgb(${tone + 14}, ${Math.floor(tone * 0.72)}, ${Math.floor(tone * 0.48)})`;
+        ctx.fillRect(0, y, size, 1);
 
-      const bv = 115 + Math.floor(Math.sin((y + wave) * 0.12) * 24);
-      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      bCtx.fillRect(0, y, size, 1);
-    }
-    ctx.strokeStyle = "rgba(140, 88, 52, 0.22)";
-    ctx.lineWidth = 2;
-    for (let y = 0; y < size; y += 128) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+        const bv = 115 + Math.floor(Math.sin((y + wave) * 0.12) * 24);
+        bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bCtx.fillRect(0, y, size, 1);
+      }
+      ctx.strokeStyle = "rgba(18, 10, 6, 0.45)";
+      ctx.lineWidth = 2;
+      for (let y = 0; y < size; y += 128) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = "#D8A47B";
+      ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y++) {
+        const wave = Math.sin(y * 0.05) * 14 + Math.sin(y * 0.13) * 6;
+        const tone = 186 + Math.floor(Math.sin((y + wave) * 0.09) * 18 + (Math.random() - 0.5) * 5);
+        ctx.fillStyle = `rgb(${tone + 22}, ${Math.floor(tone * 0.78)}, ${Math.floor(tone * 0.58)})`;
+        ctx.fillRect(0, y, size, 1);
+
+        const bv = 115 + Math.floor(Math.sin((y + wave) * 0.12) * 24);
+        bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bCtx.fillRect(0, y, size, 1);
+      }
+      ctx.strokeStyle = "rgba(140, 88, 52, 0.22)";
+      ctx.lineWidth = 2;
+      for (let y = 0; y < size; y += 128) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      }
     }
   } else if (themeKey === "casino") {
-    ctx.fillStyle = "#3B5534";
+    ctx.fillStyle = isDark ? "#182B1B" : "#3B5534";
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 16000; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
-      const alpha = Math.random() * 0.1;
-      ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(30,48,26,${alpha * 1.4})`;
+      const alpha = Math.random() * (isDark ? 0.08 : 0.1);
+      ctx.fillStyle = Math.random() > 0.5
+        ? `rgba(255,255,255,${alpha})`
+        : `rgba(${isDark ? "8,18,10" : "30,48,26"},${alpha * 1.4})`;
       ctx.fillRect(x, y, 2, 2);
       const bv = 105 + Math.floor(Math.random() * 48);
       bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
       bCtx.fillRect(x, y, 2, 2);
+    }
+  } else if (isDark) {
+    // Nocturnal slate-indigo studio surface with subtle frost speckles
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, "#0F172A");
+    grad.addColorStop(0.52, "#162238");
+    grad.addColorStop(1, "#1E293B");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 5000; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      ctx.fillStyle = `rgba(186,214,245,${Math.random() * 0.08})`;
+      ctx.fillRect(x, y, 2, 2);
     }
   } else {
     // Sky Liquid Glass studio surface (#87B7E8 -> #FFFFFF -> #F3C6A5)
@@ -854,6 +920,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
 
   // Classic colored inner wedges disc (sits cleanly flush on top of innerPlate)
   let currentThemeKey = "sky";
+  let isDarkMode = false;
   const initialInnerTex = createInnerBoardTexture(currentThemeKey, categories);
   const innerArtMat = new THREE.MeshStandardMaterial({
     map: initialInnerTex,
@@ -1442,7 +1509,8 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
   function setTableTheme(themeKey) {
     const key = TABLE_THEMES[themeKey] ? themeKey : "sky";
     currentThemeKey = key;
-    const theme = TABLE_THEMES[key];
+    const palette = isDarkMode ? TABLE_THEMES_DARK : TABLE_THEMES;
+    const theme = palette[key];
     scene.background.set(theme.bg);
     scene.fog.color.set(theme.fog);
     baseMat.color.set(theme.baseColor);
@@ -1451,7 +1519,12 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     hemiLight.color.set(theme.hemiSky);
     hemiLight.groundColor.set(theme.hemiGround);
 
-    const newTex = createTableTextures(key);
+    renderer.toneMappingExposure = isDarkMode ? 1.04 : 1.28;
+    ambientLight.intensity = isDarkMode ? 0.42 : 0.58;
+    hemiLight.intensity = isDarkMode ? 0.95 : 1.45;
+    keyLight.intensity = isDarkMode ? 1.75 : 2.05;
+
+    const newTex = createTableTextures(key, isDarkMode);
     if (tableMat.map) tableMat.map.dispose();
     if (tableMat.bumpMap) tableMat.bumpMap.dispose();
     tableMat.map = newTex.map;
@@ -1459,6 +1532,11 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     tableMat.needsUpdate = true;
 
     refreshInnerBoardTexture();
+  }
+
+  function setDarkMode(enabled) {
+    isDarkMode = Boolean(enabled);
+    setTableTheme(currentThemeKey);
   }
 
   function setAutoCamera(enabled) {
@@ -1801,6 +1879,7 @@ export function createBoardScene(containerEl, { onTileClick } = {}) {
     animatePawnMove,
     updateCategoryColors,
     setTableTheme,
+    setDarkMode,
     setAutoCamera,
     setCameraPreset,
     celebrateWinner,

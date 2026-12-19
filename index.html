@@ -7,7 +7,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=15" />
+  <script>
+    try {
+      if (localStorage.getItem("tp3d_dark_mode") === "1") {
+        document.documentElement.dataset.theme = "dark";
+      }
+    } catch {}
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -45,7 +52,10 @@
           <h1>Trivial Pursuit</h1>
           <p>Multijoueur en ligne · Plateau interactif</p>
         </div>
-        <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
+        <div style="display:flex;gap:8px;flex-shrink:0;">
+          <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-theme" title="Mode sombre" aria-label="Basculer le mode sombre">🌙</button>
+          <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
+        </div>
       </div>
 
       <!-- Step 1: Entry -->
@@ -242,6 +252,7 @@
           <button type="button" class="btn btn-sm" data-cam="focus">Pion</button>
         </div>
         <button type="button" class="btn btn-sm" id="btn-open-colors">Couleurs</button>
+        <button type="button" class="btn btn-sm" id="btn-hud-theme" title="Mode sombre" aria-label="Basculer le mode sombre">🌙</button>
         <button type="button" class="btn btn-sm" id="btn-hud-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
         <button type="button" class="btn btn-sm hidden" id="btn-hud-restart">Rejouer</button>
         <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-sidebar">Joueurs</button>
@@ -503,6 +514,6 @@
   <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
-  <script type="module" src="./js/main.js?v=14"></script>
+  <script type="module" src="./js/main.js?v=15"></script>
 </body>
 </html>

@@ -10,7 +10,15 @@ import { createNetClient } from "./net.js";
 import { createAudioEngine } from "./audio.js";
 
 const SESSION_KEY = "tp3d_session";
+const DARK_MODE_KEY = "tp3d_dark_mode";
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+let isDarkMode = false;
+try {
+  isDarkMode = localStorage.getItem(DARK_MODE_KEY) === "1";
+} catch {
+  // Ignore storage issues
+}
 
 // ============================================================
 // Audio Engine (SFX + Adaptive Music)
@@ -288,6 +296,28 @@ const scene3d = createBoardScene(document.getElementById("scene-container"), {
     socket.emit("move_pawn", { nodeId });
   }
 });
+
+function applyDarkMode(dark) {
+  isDarkMode = Boolean(dark);
+  document.documentElement.dataset.theme = isDarkMode ? "dark" : "light";
+  try {
+    localStorage.setItem(DARK_MODE_KEY, isDarkMode ? "1" : "0");
+  } catch {
+    // Ignore storage issues
+  }
+  const icon = isDarkMode ? "☀️" : "🌙";
+  const label = isDarkMode ? "Mode clair" : "Mode sombre";
+  for (const id of ["btn-lobby-theme", "btn-hud-theme"]) {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.textContent = icon;
+      btn.title = label;
+      btn.setAttribute("aria-label", label);
+    }
+  }
+  scene3d.setDarkMode(isDarkMode);
+}
+applyDarkMode(isDarkMode);
 
 const cardCtrl = createCardController({
   onSubmitAnswer(choiceIndex) {
@@ -717,6 +747,10 @@ document.getElementById("btn-open-colors").addEventListener("click", openColorsM
 document.getElementById("btn-lobby-colors").addEventListener("click", openColorsModal);
 document.getElementById("btn-close-colors").addEventListener("click", closeColorsModal);
 document.getElementById("btn-done-colors").addEventListener("click", closeColorsModal);
+
+// Dark mode toggle listeners
+document.getElementById("btn-lobby-theme").addEventListener("click", () => applyDarkMode(!isDarkMode));
+document.getElementById("btn-hud-theme").addEventListener("click", () => applyDarkMode(!isDarkMode));
 
 // Audio modal listeners
 document.getElementById("btn-lobby-audio").addEventListener("click", openAudioModal);

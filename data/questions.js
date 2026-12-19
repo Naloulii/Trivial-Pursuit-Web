@@ -1,16 +1,20 @@
-// Banque complète de 1 008 questions françaises :
-// 504 questions ADULTE (84 par catégorie) + 504 questions ENFANT (84 par catégorie).
+// Banque complète de 2 000 questions françaises :
+// 1 000 questions ADULTE + 1 000 questions ENFANT (6 catégories).
 // Catégories :
 // 0: Géographie | 1: Divertissement | 2: Histoire
 // 3: Arts & Littérature | 4: Sciences & Nature | 5: Sports & Loisirs
 
 import { ADULT_PART1 } from "./adult-part1.js";
 import { ADULT_PART2 } from "./adult-part2.js";
+import { ADULT_PART3 } from "./adult-part3.js";
+import { ADULT_PART4 } from "./adult-part4.js";
 import { KID_PART1 } from "./kid-part1.js";
 import { KID_PART2 } from "./kid-part2.js";
+import { KID_PART3 } from "./kid-part3.js";
+import { KID_PART4 } from "./kid-part4.js";
 
-export const ADULT_QUESTIONS = [...ADULT_PART1, ...ADULT_PART2];
-export const KID_QUESTIONS = [...KID_PART1, ...KID_PART2];
+export const ADULT_QUESTIONS = [...ADULT_PART1, ...ADULT_PART2, ...ADULT_PART3, ...ADULT_PART4];
+export const KID_QUESTIONS = [...KID_PART1, ...KID_PART2, ...KID_PART3, ...KID_PART4];
 export const QUESTIONS = [...ADULT_QUESTIONS, ...KID_QUESTIONS];
 
 /**

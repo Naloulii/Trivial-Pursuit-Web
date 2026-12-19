@@ -364,6 +364,26 @@ export function createAudioEngine() {
     playNoiseBurst({ duration: 0.22, gain: 0.14, delay: 0.08, filterType: "bandpass", freq: 1400, endFreq: 420, q: 2.2 });
   }
 
+  const duelLandAudio = typeof globalThis.Audio === "function" ? new globalThis.Audio("./audio/duel.mp3") : null;
+  if (duelLandAudio) {
+    duelLandAudio.preload = "auto";
+  }
+
+  function playDuelLand() {
+    if (!prefs.sfx) return;
+    if (!duelLandAudio) {
+      playDuelStart();
+      return;
+    }
+    try {
+      duelLandAudio.volume = Math.max(0, Math.min(1, prefs.sfxVol));
+      duelLandAudio.currentTime = 0;
+      duelLandAudio.play().catch(() => playDuelStart());
+    } catch {
+      playDuelStart();
+    }
+  }
+
   function playDuelWin() {
     if (!sfxReady()) return;
     [57, 64, 69, 73, 76].forEach((m, i) => {
@@ -413,6 +433,7 @@ export function createAudioEngine() {
     playWrong,
     playWedgeGain,
     playRollAgain,
+    playDuelLand,
     playDuelStart,
     playDuelWin,
     playTimerTick,

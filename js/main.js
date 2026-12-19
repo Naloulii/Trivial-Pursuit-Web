@@ -1675,6 +1675,10 @@ socket.on("state_update", (newState) => {
   if (prevPhase === "LOBBY" && newState.phase === "LOBBY" && newState.players.length > prevCount) {
     audio.playJoin();
   }
+  // Custom sound when landing on a Duel space
+  if (prevPhase !== "DUEL_SETUP" && newState.phase === "DUEL_SETUP") {
+    audio.playDuelLand();
+  }
   // Roll-again playful chime
   if (prevPhase === "MOVE" && newState.phase === "ROLL" && String(newState.notice || "").includes("Rejouer")) {
     audio.playRollAgain();

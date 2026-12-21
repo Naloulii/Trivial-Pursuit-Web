@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=19" />
+  <link rel="stylesheet" href="./styles.css?v=20" />
   <script>
     try {
       if (localStorage.getItem("tp3d_dark_mode") === "1") {
@@ -56,6 +56,18 @@
           <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-theme" title="Mode sombre" aria-label="Basculer le mode sombre">🌙</button>
           <button type="button" class="icon-btn audio-icon-btn" id="btn-lobby-audio" title="Réglages audio" aria-label="Réglages audio">🔊</button>
         </div>
+      </div>
+
+      <!-- Step 0: Direct Invite Link Mode (?room=CODE) -->
+      <div id="invite-panel" class="invite-panel hidden">
+        <div class="invite-badge">Invitation · Salon <strong id="invite-room-code">------</strong></div>
+        <label class="field">
+          <span>Votre pseudo</span>
+          <input type="text" id="input-invite-name" maxlength="20" placeholder="Ex : Marie" autocomplete="off" />
+        </label>
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-invite-join">Rejoindre</button>
+        <div id="invite-error" class="error-banner hidden" role="alert"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-invite-full-menu">Menu complet</button>
       </div>
 
       <!-- Step 1: Entry -->
@@ -522,6 +534,6 @@
   <div id="toast" class="toast glass-pill" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.8.1/dist/socket.io.min.js"></script>
-  <script type="module" src="./js/main.js?v=19"></script>
+  <script type="module" src="./js/main.js?v=20"></script>
 </body>
 </html>

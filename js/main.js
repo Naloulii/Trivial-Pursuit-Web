@@ -404,18 +404,29 @@ document.getElementById("card-back-logo").appendChild(
 
 const lobbyOverlay = document.getElementById("lobby-overlay");
 const lobbyEntry = document.getElementById("lobby-entry");
+const invitePanel = document.getElementById("invite-panel");
+const inviteError = document.getElementById("invite-error");
 const lobbyRoom = document.getElementById("lobby-room");
 const lobbyError = document.getElementById("lobby-error");
 const gameHud = document.getElementById("game-hud");
+let activeInviteCode = null;
 
 function showLobbyError(msg) {
   lobbyError.textContent = msg;
   lobbyError.classList.remove("hidden");
+  if (inviteError) {
+    inviteError.textContent = msg;
+    inviteError.classList.remove("hidden");
+  }
 }
 
 function clearLobbyError() {
   lobbyError.classList.add("hidden");
   lobbyError.textContent = "";
+  if (inviteError) {
+    inviteError.classList.add("hidden");
+    inviteError.textContent = "";
+  }
 }
 
 // Mode tabs
@@ -430,7 +441,7 @@ document.querySelectorAll(".mode-tab").forEach((tab) => {
   });
 });
 
-// Pre-fill room code from URL query & show clear join hint
+// Direct Invite Mode when opening a shared ?room=XXXXXX link
 const urlParams = new URLSearchParams(window.location.search);
 const urlRoom = urlParams.get("room");
 if (urlRoom) {
@@ -438,10 +449,38 @@ if (urlRoom) {
   const codeInput = document.getElementById("input-room-code");
   codeInput.value = cleanUrlRoom;
   if (cleanUrlRoom.length >= 4) {
-    const hint = document.createElement("div");
-    hint.className = "invite-hint";
-    hint.textContent = `Invitation au salon ${cleanUrlRoom} — choisissez votre pseudo puis cliquez sur Rejoindre.`;
-    codeInput.closest("#tab-online-panel")?.appendChild(hint);
+    activeInviteCode = cleanUrlRoom;
+    document.getElementById("invite-room-code").textContent = cleanUrlRoom;
+    const savedName = (() => {
+      try { return localStorage.getItem("tp3d_player_name") || ""; } catch { return ""; }
+    })();
+    const invInput = document.getElementById("input-invite-name");
+    invInput.value = savedName;
+    lobbyEntry.classList.add("hidden");
+    invitePanel.classList.remove("hidden");
+    setTimeout(() => invInput.focus(), 80);
+
+    const submitInviteJoin = () => {
+      const name = invInput.value.trim();
+      if (name) {
+        document.getElementById("input-player-name").value = name;
+        try { localStorage.setItem("tp3d_player_name", name); } catch {}
+      }
+      joinRoom(activeInviteCode);
+    };
+    document.getElementById("btn-invite-join").addEventListener("click", submitInviteJoin);
+    invInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); submitInviteJoin(); }
+    });
+    document.getElementById("btn-invite-full-menu").addEventListener("click", () => {
+      activeInviteCode = null;
+      invitePanel.classList.add("hidden");
+      lobbyEntry.classList.remove("hidden");
+      clearLobbyError();
+      const u = new URL(window.location.href);
+      u.searchParams.delete("room");
+      history.replaceState(null, "", u.pathname + u.search);
+    });
   }
 }
 
@@ -539,7 +578,7 @@ function joinRoom(code, token = null) {
     showLobbyError("Entrez un code de salon valide.");
     return;
   }
-  const btn = document.getElementById("btn-join-online");
+  const btn = activeInviteCode ? document.getElementById("btn-invite-join") : document.getElementById("btn-join-online");
   const prevLabel = btn.textContent;
   btn.disabled = true;
   btn.textContent = "Connexion…";
@@ -1607,7 +1646,9 @@ function renderVictoryModal() {
 function renderAll() {
   if (!roomState) {
     lobbyOverlay.classList.remove("hidden");
-    lobbyEntry.classList.remove("hidden");
+    const showInv = Boolean(activeInviteCode);
+    lobbyEntry.classList.toggle("hidden", showInv);
+    invitePanel.classList.toggle("hidden", !showInv);
     lobbyRoom.classList.add("hidden");
     gameHud.classList.add("hidden");
     cardCtrl.hide();
@@ -1626,6 +1667,7 @@ function renderAll() {
   if (roomState.phase === "LOBBY") {
     lobbyOverlay.classList.remove("hidden");
     lobbyEntry.classList.add("hidden");
+    invitePanel.classList.add("hidden");
     lobbyRoom.classList.remove("hidden");
     gameHud.classList.add("hidden");
     cardCtrl.hide();
